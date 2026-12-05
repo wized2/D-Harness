@@ -44,6 +44,7 @@ jobs:
             node --check "$f"
             echo "syntax ok: $f"
           done
+          node --test app/src/test/js/*.test.js
 
       - name: Read version and check changelog
         id: ver
