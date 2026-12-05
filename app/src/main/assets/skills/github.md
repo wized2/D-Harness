@@ -1,6 +1,7 @@
 ---
 name: github
 description: GitHub REST via the stored token - repos, issues, PRs, files, releases.
+triggers: github, repo, repository, pull request, pr, issue, commit, branch, push, merge, fork, gist, release, clone, git
 ---
 # GitHub
 

@@ -1,6 +1,7 @@
 ---
 name: skill
 description: The closed set of skills and how to load one.
+triggers: skill, skills, which skill, capabilities, what can you do
 ---
 # Skills
 

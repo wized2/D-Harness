@@ -1,6 +1,7 @@
 ---
 name: protocol
 description: Required tool-call format - a fenced invoke block with function_calls XML.
+triggers: tool call, invoke, format, dsml, function_calls, error, tool error, syntax, parse
 ---
 # Protocol
 
@@ -47,6 +48,9 @@ Tool markup in normal text, or inside a fence labelled xml, is shown to the user
 
 ## Reading results
 Every result has `ok`. When `ok` is false read `error.code` and `error.hint`, fix the call, and retry at most twice. Do not repeat an identical failing call.
+
+## Hints in results
+A result may include `hints[]`. A `skill` hint means read that skill once with `skill.read` before more calls in that area. A `format` hint shows your call rewritten as an `invoke` fence: use that form from now on. `error.didYouMean` lists the closest real tool or skill names.
 
 ## Discovery
 `list_tools` (full catalog), `describe` with `name`, `tool.search` with `query`, `tools.examples`, `tools.help`.

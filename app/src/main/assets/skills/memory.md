@@ -1,6 +1,7 @@
 ---
 name: memory
 description: On-device scratch memory, notes and secrets. Local only.
+triggers: remember, memory, note, notes, secret, token, api key, save for later, store
 ---
 # Memory
 

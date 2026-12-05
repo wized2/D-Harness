@@ -1,6 +1,7 @@
 ---
 name: time
 description: Current time, formatting, timezone and delays.
+triggers: time, date, today, timezone, schedule, wait, sleep, delay, timestamp, deadline, countdown
 ---
 # Time
 

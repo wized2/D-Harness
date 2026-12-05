@@ -28,7 +28,7 @@
     scanThrottleMs: 70,
     fallbackScanMs: 320,
     hideFlashMs: 100,
-    // DSML fully removed — JSON tool calls only
+    // DSML calls are parsed by tool_parse.js and answered with a 'use invoke next time' hint; these flags stay off (legacy UI)
     dsmlEnabled: false,
     dsmlPreferred: false,
     showTaskBar: false,
@@ -50,7 +50,7 @@
     const saved = JSON.parse(localStorage.getItem('__ds_shim__cfg_v2') || '{}');
     if (saved && typeof saved === 'object') Object.assign(CONFIG, saved);
   } catch (_) {}
-  // DSML removed in 1.18+ — never re-enable from old localStorage
+  // Legacy DSML UI toggles stay off; parsing no longer depends on them
   CONFIG.dsmlEnabled = false;
   CONFIG.dsmlPreferred = false;
   function persistConfig() {
@@ -84,7 +84,16 @@
       e.sort((a, b) => (b[1].t || 0) - (a[1].t || 0)); 
       DONE = Object.fromEntries(e.slice(0, 1000)); 
     }
-    lsSet(LS.done, DONE);
+    // Keep only small unsent payloads (enough for a resend); huge ones would blow the localStorage quota.
+    for (const k in DONE) {
+      const v = DONE[k];
+      if (v && typeof v.payload === 'string' && v.payload.length > 20000) v.payload = v.payload.slice(0, 20000) + '\n[truncated for storage]';
+    }
+    if (!lsSet(LS.done, DONE)) {
+      const oldest = Object.entries(DONE).sort((a, b) => (a[1].t || 0) - (b[1].t || 0));
+      DONE = Object.fromEntries(oldest.slice(Math.floor(oldest.length / 2)));
+      lsSet(LS.done, DONE);
+    }
   };
 
   // Periodic cleanup of old entries to prevent memory bloat
@@ -2195,9 +2204,17 @@ async selftest() {
     return null;
   }
 
+  /**
+   * One extractor for every format (tool_parse.js): invoke XML, DSML (accepted, flagged so the model is
+   * told to use invoke next time), fenced blocks and legacy JSON. Falls back to the old scanner only
+   * if tool_parse.js failed to load.
+   */
   function extractAllToolCalls(raw) {
-    // Fence-only policy: never execute plain-text XML/JSON/DSML outside a code fence.
-    return extractToolCallFences(raw) || [];
+    var P = window.__DH_PARSE__;
+    if (P && typeof P.extractAll === 'function') {
+      try { return P.extractAll(raw) || []; } catch (e) { log('parser error, using legacy', e); }
+    }
+    return extractAllToolCallsLegacy(raw);
   }
 
 
@@ -2350,8 +2367,8 @@ async selftest() {
   }
 
 
-  /** Unified extractor: Claude XML first, then tool_call fences, then legacy JSON (compat). */
-  function extractAllToolCalls(raw) {
+  /** Old scanner, kept only as a fallback when tool_parse.js is missing. */
+  function extractAllToolCallsLegacy(raw) {
     var dsml = extractDsmlInvokes(raw);
     if (dsml.length) return dsml;
     var claude = extractClaudeInvokes(raw);
@@ -2670,18 +2687,21 @@ async selftest() {
 
   
   async function sendToolResultOnce(payload, sig) {
-    if (resultSendLock) {
-      log('result send skipped: lock');
-      return false;
-    }
     if (sig && DONE[sig] && DONE[sig].sent) {
       log('result send skipped: already sent', sig.slice(0, 24));
       return false;
     }
-    if (Date.now() - lastResultSendAt < RESULT_SEND_COOLDOWN_MS) {
-      log('result send skipped: cooldown');
+    // A busy lock or cooldown means "wait your turn", not "failed": returning false here used to make
+    // the caller unlock the message and run the (possibly mutating) tool a second time.
+    const waitUntil = Date.now() + 15000;
+    while ((resultSendLock || Date.now() - lastResultSendAt < RESULT_SEND_COOLDOWN_MS) && Date.now() < waitUntil) {
+      await new Promise(function (r) { setTimeout(r, 120); });
+    }
+    if (resultSendLock) {
+      log('result send skipped: lock still held after wait');
       return false;
     }
+    if (sig && DONE[sig] && DONE[sig].sent) return false;
     resultSendLock = true;
     try {
       const ok = await sendMessage(payload);
@@ -2690,7 +2710,7 @@ async selftest() {
         DONE[sig] = DONE[sig] || {};
         DONE[sig].sent = !!ok;
         DONE[sig].at = Date.now();
-        try { persistDone(); } catch (_) {}
+        try { saveDone(); } catch (_) {}
       }
       return !!ok;
     } finally {
@@ -3105,6 +3125,16 @@ async function maybeAutoContinue() {
     if (res.ok === false && resultPayload && typeof resultPayload === 'object' && resultPayload.error && !payloadObj.error) {
       payloadObj.error = resultPayload.error;
     }
+    // Hints for the model: format notes from the parser (e.g. "next time use invoke") first, then native
+    // ones (skill suggestions). Native hints are moved up so they are not sent twice under data/result.
+    try {
+      const hints = Array.isArray(tool.hints) ? tool.hints.slice() : [];
+      if (resultPayload && typeof resultPayload === 'object' && !Array.isArray(resultPayload) && Array.isArray(resultPayload.hints)) {
+        resultPayload.hints.forEach(function (h) { hints.push(h); });
+        delete resultPayload.hints;
+      }
+      if (hints.length) payloadObj.hints = hints.slice(0, 4);
+    } catch (_) {}
     let payload = 'TOOL_RESULT: ' + JSON.stringify(payloadObj);
     if (payload.length > CONFIG.maxResultChars + 20) {
       const approx = payload.length;
@@ -3284,15 +3314,35 @@ async function maybeAutoContinue() {
     const now = performance.now();
     if (settle.el !== el || settle.len !== len) { settle = { el, len, at: now }; return false; }
     if (now - settle.at < CONFIG.settleMs) return false;
-    // DeepSeek streams JSON char-by-char into RESPONSE; wait until balanced braces if tool-like
-    // Wait until Claude invoke or tool_call fence is closed
-    if (hasOpenClaudeInvoke(text)) return;
-    if (isIncompleteToolJson(text)) return false;
+    // Wait until the invoke/DSML call and its fence are closed. A call left open for incompleteMs
+    // is released so scanForToolCalls can tell the model it was cut off, instead of waiting forever.
+    var P = window.__DH_PARSE__;
+    var open = (P && P.hasOpenCall) ? P.hasOpenCall(text) : (hasOpenClaudeInvoke(text) || hasOpenDsml(text));
+    if (open || isIncompleteToolJson(text)) {
+      if (now - settle.at < (CONFIG.incompleteMs || 6000)) return false;
+    }
     if (/"tool"\s*:/.test(text) && /```tool_call/i.test(text)) {
       const tools = extractAllToolCalls(text);
       if (!tools.length) return false;
     }
     return true;
+  }
+
+  // Give native the user's latest prompt so tool results can suggest the skill that fits it.
+  let lastPromptSent = '';
+  function sendPromptContext(msgs, el) {
+    const dh = window.DHarness;
+    if (!dh || typeof dh.setPromptContext !== 'function') return;
+    const arr = Array.prototype.slice.call(msgs);
+    for (let i = arr.indexOf(el) - 1; i >= 0; i--) {
+      const m = arr[i];
+      if (m.querySelector('div.ds-markdown')) continue; // assistant reply
+      const t = (m.textContent || '').trim();
+      if (!t || t.startsWith('TOOL_RESULT:') || t.startsWith('# D-Harness agent')) continue;
+      const clip = t.slice(0, 1500);
+      if (clip !== lastPromptSent) { lastPromptSent = clip; dh.setPromptContext(clip); }
+      return;
+    }
   }
 
   function scanForToolCalls(msgs) {
@@ -3310,9 +3360,6 @@ async function maybeAutoContinue() {
         log('busy watchdog: clearing stuck busy after 30s');
         busy = false;
         scanForToolCalls._busySince = 0;
-        // Force reset any pending operations
-        pendingInvokes = [];
-        currentInvoke = null;
       } else {
         return;
       }
@@ -3340,26 +3387,34 @@ async function maybeAutoContinue() {
     // Drop obvious thinking/reasoning lead-ins if model mixed them (API: THINK vs RESPONSE)
     text = text.replace(/^(Thinking|Reasoning|思考)[\s\S]*?(?=\{\s*"tool")/i, '');
     if (!text) return;
-    const tools = extractAllToolCalls(text);
+    let tools = extractAllToolCalls(text);
     if (!tools.length) {
-      const norm = normalizeToolText(text);
-      if (/"tool"\s*:/.test(norm)) {
-        log('waiting for complete tool call', mk);
+      // A call that was opened and never closed (model cut off): say so instead of staying silent.
+      const P = window.__DH_PARSE__;
+      const inc = P && P.incompleteError ? P.incompleteError(text) : null;
+      if (inc) {
+        tools = [inc];
+      } else {
+        const norm = normalizeToolText(text);
+        if (/"tool"\s*:/.test(norm)) {
+          log('waiting for complete tool call', mk);
+          return;
+        }
+        handled.add(mk);
         return;
       }
-      handled.add(mk);
-      return;
     }
+    try { sendPromptContext(msgs, el); } catch (_) {}
 
     // Dedupe: if every tool already done, restore chip only
-    const allDone = tools.every(function (tool) {
-      const sig = mk + ':' + hashStr(tool.full || tool.raw || JSON.stringify(tool.obj || tool));
+    const allDone = tools.every(function (tool, idx) {
+      const sig = mk + ':' + hashStr(tool.full || tool.raw || JSON.stringify(tool.obj || tool)) + ':' + idx;
       return CONFIG.dedupe && DONE[sig];
     });
     if (allDone) {
       handled.add(mk);
       const last = tools[tools.length - 1];
-      const sig = mk + ':' + hashStr(last.full || JSON.stringify(last.obj));
+      const sig = mk + ':' + hashStr(last.full || JSON.stringify(last.obj)) + ':' + (tools.length - 1);
       const prev = DONE[sig];
       if (prev) {
         collapseToolMessage(el, prev.preview || (tools.length + ' tools used'), !prev.ok, false);
@@ -3393,14 +3448,9 @@ async function maybeAutoContinue() {
               ok: false,
               error: {
                 code: tool.code || 'TOOL_CALL_INVALID',
-                message: tool.message || 'Invalid tool_call',
-                hint: tool.hint || 'Use ```tool_call … ~~~``` with valid JSON (or end_tool_call)',
-                recovery: {
-                  open: '```tool_call',
-                  close: '~~~```',
-                  altClose: 'end_tool_call',
-                  minimalExample: {'tool':'list_tools','description':'catalog','args':{}}
-                },
+                message: tool.message || 'Invalid tool call',
+                hint: tool.hint || 'Write the call as an invoke fence (see example).',
+                example: tool.example || ('```invoke\n<function_calls>\n<invoke name="list_tools">\n</invoke>\n</function_calls>\n```'),
                 details: {
                   source: tool.source || 'unknown',
                   tool: tool.tool || null,
@@ -3409,14 +3459,21 @@ async function maybeAutoContinue() {
                 }
               },
               tool: tool.tool || (tool.obj && tool.obj.tool) || null,
-              protocol: 'tool_call_v2'
+              protocol: 'invoke'
             };
-            const preview = 'Invalid tool_call: ' + (tool.code || 'error');
+            const preview = 'Invalid tool call: ' + (tool.code || 'error');
             collapseToolMessage(el, preview, true, false, preview, preview);
             const payload = 'TOOL_RESULT: ' + JSON.stringify(errPayload);
             const sent = await sendToolResultOnce(payload, sig);
             DONE[sig] = { ok: false, preview: preview, mk: mk, sent: !!sent, t: Date.now(), desc: preview };
             saveDone();
+            continue;
+          }
+          if (CONFIG.dedupe && DONE[sig] && !DONE[sig].sent && DONE[sig].payload) {
+            // The tool already ran but its result never reached the chat: resend it, never re-execute.
+            log('resend stored result', sig);
+            const resent = await sendToolResultOnce(DONE[sig].payload, sig);
+            if (resent && DONE[sig]) { DONE[sig].sent = true; delete DONE[sig].payload; saveDone(); }
             continue;
           }
           log('tool queue', i + 1, '/', tools.length, tool.obj && tool.obj.tool);

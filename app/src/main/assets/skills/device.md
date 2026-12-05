@@ -1,6 +1,7 @@
 ---
 name: device
 description: Read device state and use phone features - battery, network, clipboard, location, notifications.
+triggers: battery, wifi, network, clipboard, location, gps, notification, notify, vibrate, torch, flashlight, volume, brightness, phone, sensor, screen, share
 ---
 # Device
 

@@ -1,6 +1,7 @@
 ---
 name: research
 description: Web research - multi-source search, page text, previews, plans.
+triggers: research, search the web, look up, latest, news, compare, sources, find information, summarize article, web page
 ---
 # Research
 

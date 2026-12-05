@@ -509,9 +509,10 @@ class MainActivity : AppCompatActivity() {
     private fun assetB64(name: String): String =
         assets.open(name).use { android.util.Base64.encodeToString(it.readBytes(), android.util.Base64.NO_WRAP) }
 
-    /** The injection script with all three assets embedded. Built once; assets never change at runtime. */
+    /** The injection script with all four assets embedded. Built once; assets never change at runtime. */
     private val injectPayload: String by lazy {
         val bridgeB64 = assetB64("native_bridge.js")
+        val parseB64 = assetB64("tool_parse.js")
         val shimB64 = assetB64("shim.js")
         val themeB64 = assetB64("claude_theme.js")
         """
@@ -555,6 +556,7 @@ class MainActivity : AppCompatActivity() {
                   } catch(e) {}
                   var bridge = dec('$bridgeB64');
                   var shim = dec('$shimB64');
+                  try { (0, eval)(dec('$parseB64')); } catch(e) { console.error('tool_parse', e); }
                   try { (0, eval)(bridge); } catch(e) { console.error('bridge', e); }
                   try { (0, eval)(shim); } catch(e) { console.error('shim', e); }
                   try {
@@ -779,7 +781,7 @@ Rules:
 2. Unknown tool → list_tools or describe. Never invent names.
 3. Unknown skill → skill.list. Skills are a closed set.
 4. Smallest correct path. No filler.
-5. Only fenced invoke blocks are executed. Plain-text tool markup is ignored.
+5. Always write calls as fenced invoke blocks. DSML or JSON calls are tolerated and run, but the result will ask you to switch to invoke.
 
 ## Skills (closed set)
 shell · workspace · github · http · device · protocol · exec · memory · tasks · research · skill · time · safety
@@ -793,7 +795,8 @@ parameter command (or cmd). Optional argv, script. Read skill shell before compl
 list_tools · describe · tool.search · tools.examples · tools.help
 
 ## After tool results
-Respect ok, error.code, error.hint. Retry at most twice with a corrected invoke.
+Respect ok, error.code, error.hint, error.didYouMean. Retry at most twice with a corrected invoke.
+A result may carry hints[]: a skill to read once (type skill), or a format note (type format). Follow them before the next call.
 
 """
 

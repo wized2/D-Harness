@@ -14,7 +14,7 @@ The live catalog is authoritative: call `list_tools` (all tools), `describe` wit
 ```
 ````
 
-Only `invoke` fences run (`dsml` and `tool_call` are accepted for compatibility). After the fence the model stops and waits for the result. Results carry `ok`; on failure read `error.code` and `error.hint`.
+Write calls as `invoke` fences. DeepSeek DSML (including mangled markers like `<||DSML||invoke>`) and JSON calls still run, but the result carries a `hints[]` entry showing the same call rewritten as `invoke`, so the model switches next time. Results may also carry `hints[]` of type `skill` (read this skill once: the first use of a tool domain, or a skill matching the user's request). Unknown tools return `error.didYouMean`. After the fence the model stops and waits for the result. Results carry `ok`; on failure read `error.code` and `error.hint`.
 
 ## Core
 
@@ -23,7 +23,8 @@ Only `invoke` fences run (`dsml` and `tool_call` are accepted for compatibility)
 | `list_tools` | none | Full catalog |
 | `describe` | `name` | One tool or group |
 | `tool.search` | `query` | Find by keyword |
-| `skill.list` / `skill.read` | `name` | Closed skill set |
+| `skill.list` / `skill.read` | `name` | Closed skill set; unknown names return `didYouMean` |
+| `skill.suggest` | `text` | Ranks skills for a request (matches each skill's `triggers`) |
 | `selftest` | none | Which tools are actually bound |
 
 ## Files

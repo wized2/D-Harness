@@ -1,6 +1,7 @@
 ---
 name: shell
 description: Primary multi-step tool - run commands, pipelines and scripts in the workspace.
+triggers: shell, command, bash, terminal, run, install, build, grep, find, pipeline, script, ls, cat, pwd, compile, test
 ---
 # Shell
 

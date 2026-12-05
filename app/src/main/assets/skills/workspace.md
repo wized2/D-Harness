@@ -1,6 +1,7 @@
 ---
 name: workspace
 description: Sandboxed workspace files - list, read, write, edit, search.
+triggers: file, files, edit, write, read, create file, patch, refactor, search code, directory, folder, project files, source code, zip, archive
 ---
 # Workspace
 
