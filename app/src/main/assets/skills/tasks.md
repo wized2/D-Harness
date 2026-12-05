@@ -1,6 +1,7 @@
 ---
 name: tasks
 description: Visible checklist for multi-step work.
+triggers: todo, checklist, plan, steps, multi-step, task list, track progress, project
 ---
 # Tasks
 

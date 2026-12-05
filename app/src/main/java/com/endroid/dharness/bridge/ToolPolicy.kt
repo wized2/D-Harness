@@ -26,8 +26,15 @@ object ToolPolicy {
         "note.set", "task.add", "task.update", "task.delete", "task.clear", "session.save", "session.fork",
         // device
         "settings.put", "torch.set", "audio.volume", "audio.ringer", "wakelock.acquire", "wakelock.release",
-        "clipboard.write", "clipboard.copy", "share", "notify", "vibrate", "intent.open_url"
+        "clipboard.write", "clipboard.copy", "share", "notify", "vibrate", "intent.open_url",
+        // shell aliases the dispatcher accepts, and state that changes policy or history
+        "bash", "agent.shell", "cli", "pipeline", "shell.pipe", "shell.script", "workspace.write_b64",
+        "workspace.apply_patch_multi", "archive.zip_extract", "history.revert", "session.load",
+        "policy.mode", "policy.allow", "policy.deny", "paste_box"
     )
+
+    /** One spelling for policy checks and dispatch: trimmed, lower-case. */
+    fun canonical(tool: String): String = tool.trim().lowercase()
 
     /** True when the tool changes state outside the model's own conversation. Exact names only. */
     fun isMutating(tool: String): Boolean = tool in MUTATING

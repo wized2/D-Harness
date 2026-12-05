@@ -1,3 +1,24 @@
+## 1.41.0
+
+Skill suggestions, tolerant DSML/invoke parsing, better errors, bug fixes.
+
+### Added
+- Skill auto-suggest: each skill has `triggers`; the user's prompt is matched against them and the best skill is suggested in the next tool result (once per skill). The first tool used in a domain also suggests its skill. New `skill.suggest` tool
+- `tool_parse.js`: one tested parser for invoke XML, DSML (canonical and mangled markers, `string="true"`), fences and JSON. DSML and JSON calls run and the result carries a "use invoke next time" hint with the call rewritten
+- Errors with suggestions: `error.didYouMean` for unknown tools and skills, specific JSON errors (trailing comma), `INCOMPLETE_CALL` for cut-off calls, `INVOKE_NO_NAME`, `EMPTY_CALL_BLOCK`
+- `tool.search` ranks results and needs all words to match
+- JS parser tests (`node --test app/src/test/js`) and `HintsTest`
+
+### Fixed
+- A tool result that was only delayed by the send lock or cooldown unlocked the message and re-ran the (possibly mutating) tool; it now waits, and a stored result is resent, never re-executed
+- Zip entries could write outside the destination (`archive.zip_extract`)
+- Strict/deny policy matched the raw tool name, so `Shell`, `bash`, `agent.shell` skipped it; `policy.*`, `archive.zip_extract`, `history.revert`, `session.load` were not treated as mutating
+- `exec` cwd check accepted sibling directories (`workspace-evil`)
+- `keys.get` returned secrets of 8 characters or fewer unmasked
+- `net.ping` / `net.port` ignored `timeout_ms`; `audio.volume` with no level set the volume to 5; `code.slice` without `end` failed
+- Busy watchdog threw a ReferenceError (undeclared variables); `persistDone` did not exist so sent state was not saved; the "all done" dedupe key never matched; stored payloads could exceed the localStorage quota
+- Invalid-argument errors were built from unescaped text
+
 ## 1.40.0
 
 Hardening release.

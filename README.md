@@ -28,7 +28,7 @@ D-Harness wraps the DeepSeek chat site in an Android app and gives the model rea
 - **Shell-first agent**: multi-step work in one pipeline (needs *Settings > exec_shell*)
 - **Sandboxed workspace**: list, read, write, edit, search files in an app-private folder
 - **GitHub and HTTP**: the token is stored encrypted; fetch, push and PR helpers
-- **Skills**: 13 short guides the model loads on demand (`skill.list` / `skill.read`)
+- **Skills**: 13 short guides the model loads on demand (`skill.list` / `skill.read`); the app suggests the matching skill from the user's prompt and the first tool used in each domain
 - **Device tools**: clipboard, battery, network, sensors, notifications, location (when permitted)
 - **Background agent**: a foreground service keeps a tool chain alive while the app is in the background
 - **Material You settings**: light, dark or system theme
@@ -60,7 +60,7 @@ The harness executes tools **only** from a fenced code block tagged `invoke`:
 
 - One or more `<invoke>` elements per `<function_calls>`; arguments are `<parameter name="...">` tags
 - After the closing fence the model stops and waits for the real result
-- Tool markup outside an `invoke` fence is shown but never run. `dsml` and `tool_call` fences are still accepted for compatibility
+- DSML and JSON tool calls run too, and the model is told to use `invoke` next time. Unclosed calls get an `INCOMPLETE_CALL` error instead of silence
 
 An invalid call returns `ok: false` with `error.code` and `error.hint`, so the model can correct itself.
 

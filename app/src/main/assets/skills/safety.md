@@ -1,6 +1,7 @@
 ---
 name: safety
 description: Safe on-device tool use - secrets, destructive actions, honesty.
+triggers: delete, destructive, rm -rf, overwrite, wipe, password, credentials, irreversible, sudo, permission
 ---
 # Safety
 

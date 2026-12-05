@@ -2,6 +2,7 @@ package com.endroid.dharness
 
 import com.endroid.dharness.bridge.BridgeExec
 import com.endroid.dharness.bridge.CatalogCache
+import com.endroid.dharness.bridge.Hints
 import com.endroid.dharness.bridge.ToolPolicy
 import com.endroid.dharness.bridge.WorkspacePaths
 
@@ -186,6 +187,81 @@ class HarnessBridge(
         }
     }
 
+    // ─── Skill suggestions ─────────────────────────────────────
+
+    /** Skills read or already suggested in this app session; each skill is suggested at most once. */
+    private val skillsRead = ConcurrentHashMap.newKeySet<String>()
+    private val skillsSuggested = ConcurrentHashMap.newKeySet<String>()
+
+    @Volatile private var promptContext: String = ""
+    @Volatile private var promptHintPending = false
+
+    private val skillIndex: List<Hints.Skill> by lazy {
+        skillAssetNames().mapNotNull { f ->
+            val base = f.removeSuffix(".md")
+            readSkillAsset(base)?.let { Hints.parseSkill(base, it) }
+        }
+    }
+
+    /** The shim passes the user's latest prompt so the next tool result can suggest a fitting skill. */
+    @JavascriptInterface
+    fun setPromptContext(text: String?) {
+        val t = (text ?: "").take(2000)
+        if (t == promptContext) return
+        promptContext = t
+        promptHintPending = t.isNotBlank()
+    }
+
+    private fun skillHint(skill: String, reason: String): JSONObject {
+        val desc = skillIndex.firstOrNull { it.name == skill }?.description ?: ""
+        return JSONObject()
+            .put("type", "skill")
+            .put("skill", skill)
+            .put("reason", reason)
+            .put("message", "Read skill '$skill' once before continuing ($reason): invoke skill.read with name=$skill. $desc".trim())
+    }
+
+    /** Hints attached to a tool result: the domain's skill on first use, plus one match for the user's prompt. */
+    private fun computeHints(tool: String): JSONArray {
+        val hints = JSONArray()
+        if (tool.startsWith("skill.") || tool == "list_tools" || tool == "describe" || tool == "selftest") return hints
+        try {
+            val own = Hints.skillForTool(tool)
+            if (own != null && own !in skillsRead && skillsSuggested.add(own)) {
+                hints.put(skillHint(own, "first use of $own tools"))
+            }
+            if (promptHintPending) {
+                promptHintPending = false
+                val ranked = Hints.matchSkills(promptContext, skillIndex, limit = 2)
+                for ((name, _) in ranked) {
+                    if (hints.length() >= 2) break
+                    if (name !in skillsRead && skillsSuggested.add(name)) {
+                        hints.put(skillHint(name, "matches the request"))
+                    }
+                }
+            }
+        } catch (_: Exception) { }
+        return hints
+    }
+
+    /** skill.suggest text=<prompt>: ranked skills for a piece of text, so the model can pick before acting. */
+    fun skillSuggest(text: String): String {
+        if (text.isBlank()) {
+            return JSONObject().put("ok", false).put("error", "text required")
+                .put("hint", "skill.suggest text=<the user request in a few words>").toString()
+        }
+        val ranked = Hints.matchSkills(text, skillIndex, limit = 3)
+        val arr = JSONArray()
+        for ((name, score) in ranked) {
+            arr.put(JSONObject().put("name", name).put("score", score)
+                .put("description", skillIndex.firstOrNull { it.name == name }?.description ?: "")
+                .put("read", name in skillsRead))
+        }
+        return JSONObject().put("ok", true).put("skills", arr)
+            .put("hint", if (arr.length() == 0) "No skill matches; use tool.search or list_tools." else "skill.read name=<first match> once, then call its tools.")
+            .toString()
+    }
+
     @JavascriptInterface
     fun skillList(): String {
         val arr = JSONArray()
@@ -202,7 +278,8 @@ class HarnessBridge(
                     }
                 }
             }
-            arr.put(JSONObject().put("name", name).put("description", desc).put("path", "skills/$name.md"))
+            val trig = Hints.parseFrontMatter(body)["triggers"] ?: ""
+            arr.put(JSONObject().put("name", name).put("description", desc).put("triggers", trig).put("path", "skills/$name.md"))
         }
         return JSONObject().put("ok", true).put("skills", arr).put("hint", "skill.read name=<name> before domain tools").toString()
     }
@@ -215,15 +292,24 @@ class HarnessBridge(
         }
         val body = readSkillAsset(name)
             ?: run {
+                val names = skillAssetNames().map { it.removeSuffix(".md") }
                 val avail = JSONArray()
-                for (f in skillAssetNames()) avail.put(f.removeSuffix(".md"))
+                for (n in names) avail.put(n)
+                val guess = Hints.closest(name.trim().removeSuffix(".md"), names, 2).toMutableList()
+                if (guess.isEmpty()) {
+                    guess += Hints.matchSkills(name.replace('_', ' ').replace('-', ' '), skillIndex, 2).map { it.first }
+                }
+                val dym = JSONArray(); for (g in guess) dym.put(g)
                 return JSONObject().put("ok", false).put("error", "unknown skill")
                     .put("name", name)
                     .put("available", avail)
-                    .put("hint", "Use only a name from available. Call skill.list. Do not invent skill names.")
+                    .put("didYouMean", dym)
+                    .put("hint", if (guess.isNotEmpty()) "Did you mean: ${guess.joinToString(", ")}? Skills are a closed set; see available." else "Use only a name from available. Call skill.list. Do not invent skill names.")
                     .toString()
             }
-        return JSONObject().put("ok", true).put("name", name.trim().removeSuffix(".md").lowercase())
+        val clean = name.trim().removeSuffix(".md").lowercase()
+        skillsRead.add(clean)
+        return JSONObject().put("ok", true).put("name", clean)
             .put("content", body).toString()
     }
 
@@ -251,6 +337,7 @@ class HarnessBridge(
         tool("run_js", "Execute custom JS in the tool sandbox (last resort). Prefer native dotted tools. args.code required.", JSONObject().put("code", "string"), example = "{\"tool\":\"run_js\",\"args\":{\"code\":\"return await workspace.ls()\"}}")
         tool("skill.list", "List the closed set of skills (name + description). Only those names exist — never invent skill names.", JSONObject())
         tool("skill.read", "Read skill markdown. args.name MUST be one of: shell|workspace|github|http|device|protocol|exec|memory|tasks|research|skill|time|safety. Unknown → returns available list.", JSONObject().put("name", "string"))
+        tool("skill.suggest", "Rank skills for a request. args.text = the user request in a few words. Returns the skills worth reading first.", JSONObject().put("text", "string"), example = "{\"tool\":\"skill.suggest\",\"args\":{\"text\":\"push these files to my github repo\"}}")
         tool("selftest", "Probe which tools are actually bound", JSONObject())
         tool("research.web", "Multi-source web research (DDG + Wikipedia + pages)", JSONObject().put("query", "string").put("maxSources", "number?"))
         tool("research.preview", "URL title/description preview", JSONObject().put("url", "string"))
@@ -691,7 +778,7 @@ class HarnessBridge(
                     .put("path/not found — ls/glob first")
                     .put("policy deny — do not retry same call"))
             }
-            one.put("protocol", "Prefer Claude <function_calls><invoke name=\"tool\">…</invoke></function_calls>; tool_call JSON fence still OK. See tools.help.")
+            one.put("protocol", "Write calls as a ```invoke fence containing <function_calls><invoke name=\"tool\"><parameter name=\"arg\">value</parameter></invoke></function_calls>. DSML and JSON are tolerated but flagged. See skill protocol.")
             return one.toString()
         }
         if (matches.length() > 1) {
@@ -838,10 +925,10 @@ class HarnessBridge(
                         File(workspaceRoot, raw.trimStart('/'))
                     }
                     val canon = try { f.canonicalPath } catch (_: Exception) { f.absolutePath }
-                    if (!canon.startsWith(rootCanon)) {
+                    if (!ToolPolicy.isInside(rootCanon, canon)) {
                         return JSONObject().put("ok", false).put("error", "cwd escapes workspace").toString()
                     }
-                    f.also { if (!it.isDirectory) it.mkdirs() }
+                    File(canon).also { if (!it.isDirectory) it.mkdirs() }
                 }
                 else -> workspaceRoot
             }
@@ -3835,13 +3922,14 @@ class HarnessBridge(
     @JavascriptInterface
     fun invokeJson(toolName: String, argsJson: String?, requestId: String?): String {
         val t0 = System.currentTimeMillis()
-        val tool = toolName.trim()
+        val tool = ToolPolicy.canonical(toolName)
         val rid = requestId?.takeIf { it.isNotBlank() } ?: ("r-" + System.currentTimeMillis())
         val args = try {
             if (argsJson.isNullOrBlank() || argsJson == "null") JSONObject()
             else JSONObject(argsJson)
         } catch (e: Exception) {
-            return envelope(false, error = """{"code":"ARGS_INVALID","message":"args must be JSON object: ${e.message}","retryable":false}""", ms = 0, tool = tool, requestId = rid)
+            return envelope(false, error = JSONObject().put("code", "ARGS_INVALID").put("message", "args must be a JSON object: ${e.message}").put("retryable", false)
+                .put("hint", "Pass parameters as <parameter name=\"key\">value</parameter>; describe name=$tool shows them.").toString(), ms = 0, tool = tool, requestId = rid)
         }
         return try {
             // Policy enforcement + modes
@@ -3884,6 +3972,10 @@ class HarnessBridge(
             }
             if (!out.has("requestId")) out.put("requestId", rid)
             if (!out.has("tool")) out.put("tool", tool)
+            if (!out.has("hints")) {
+                val hints = computeHints(tool)
+                if (hints.length() > 0) out.put("hints", hints)
+            }
             val meta = out.optJSONObject("meta") ?: JSONObject()
             meta.put("ms", System.currentTimeMillis() - t0)
             meta.put("tool", tool)
@@ -3900,21 +3992,30 @@ class HarnessBridge(
 
     private fun toolSearchCatalog(query: String): String {
         val q = query.trim().lowercase()
-        if (q.isEmpty()) return JSONObject().put("ok", false).put("error", "query required").toString()
+        if (q.isEmpty()) return JSONObject().put("ok", false).put("error", "query required").put("hint", "tool.search query=<keywords>, e.g. 'read file' or 'github pr'").toString()
         return try {
             val arr = JSONObject(listTools()).getJSONArray("tools")
-            val hits = JSONArray()
+            val scored = ArrayList<Pair<JSONObject, Int>>()
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                val blob = (o.optString("name") + " " + o.optString("description") + " " + o.opt("params")).lowercase()
-                if (blob.contains(q)) {
-                    hits.put(JSONObject()
-                        .put("name", o.optString("name"))
-                        .put("description", o.optString("description"))
-                        .put("status", o.optString("status", "ready")))
-                }
+                val sc = Hints.searchScore(q, o.optString("name"), o.optString("description"), o.opt("params")?.toString() ?: "")
+                if (sc > 0) scored += o to sc
             }
-            JSONObject().put("ok", true).put("query", query).put("count", hits.length()).put("tools", hits).toString()
+            scored.sortByDescending { it.second }
+            val hits = JSONArray()
+            for ((o, _) in scored.take(30)) {
+                hits.put(JSONObject()
+                    .put("name", o.optString("name"))
+                    .put("description", o.optString("description"))
+                    .put("status", o.optString("status", "ready")))
+            }
+            val res = JSONObject().put("ok", true).put("query", query).put("count", hits.length()).put("tools", hits)
+            if (hits.length() == 0) {
+                val names = (0 until arr.length()).map { arr.getJSONObject(it).optString("name") }
+                val dym = JSONArray(); for (g in Hints.closest(q, names, 3)) dym.put(g)
+                res.put("didYouMean", dym).put("hint", "No tool matched all words; try fewer or different keywords.")
+            }
+            res.toString()
         } catch (e: Exception) {
             JSONObject().put("ok", false).put("error", e.message).toString()
         }
@@ -4458,6 +4559,7 @@ class HarnessBridge(
             "list_tools", "list", "list tools" -> listTools()
             "skill.list", "skills", "skills.list" -> skillList()
             "skill.read", "skills.read", "skill" -> skillRead(args)
+            "skill.suggest", "skills.suggest" -> skillSuggest(sAny("text", "query", "q", "task"))
             "describe", "tool.describe", "help.tool" -> describeTool(sAny("name", "tool", "id"))
             "selftest" -> selftest()
             "time.now" -> timeNow()
@@ -4501,9 +4603,9 @@ class HarnessBridge(
             "workspace.tail" -> workspaceTail(sAny("path"), i("lines", 40))
             "workspace.glob" -> workspaceGlob(sAny("pattern", "glob"), sAny("path").ifBlank { null }, i("max", 200))
             "workspace.append" -> workspaceAppend(sAny("path"), sAny("content", "text"))
-            "net.ping" -> netPing(sAny("host", "hostname", "target"), i("timeoutMs", 3000))
+            "net.ping" -> netPing(sAny("host", "hostname", "target"), i("timeout_ms", i("timeoutMs", 3000)))
             "net.dns" -> netDns(sAny("host", "hostname", "name"))
-            "net.port" -> netPort(sAny("host", "hostname"), i("port", 80), i("timeoutMs", 3000))
+            "net.port" -> netPort(sAny("host", "hostname"), i("port", 80), i("timeout_ms", i("timeoutMs", 3000)))
             "crypto.hash" -> cryptoHash(sAny("algo", "algorithm", "hash"), sAny("data", "text", "input"), sAny("encoding").ifBlank { null })
             "crypto.hmac" -> cryptoHmac(sAny("key"), sAny("data", "text"))
             "calc.eval" -> calcEval(sAny("expr", "expression", "code"))
@@ -4576,11 +4678,12 @@ class HarnessBridge(
                 try {
                     val o = JSONObject(full)
                     val v = o.optString("value", "")
-                    if (v.length > 8) {
-                        o.put("value", v.take(3) + "…" + v.takeLast(3))
+                    if (v.isNotEmpty()) {
+                        o.put("value", if (v.length > 8) v.take(3) + "…" + v.takeLast(3) else "***")
                         o.put("masked", true)
-                        o.put("exists", v.isNotEmpty())
+                        o.put("length", v.length)
                     }
+                    o.put("exists", v.isNotEmpty())
                     o.toString()
                 } catch (_: Exception) { full }
             }
@@ -4592,7 +4695,7 @@ class HarnessBridge(
             "code.count_lines" -> codeCountLines(sAny("path").ifBlank { null }, sAny("content").ifBlank { null })
             "code.imports" -> codeImports(sAny("path").ifBlank { null }, sAny("content").ifBlank { null })
             "code.detect_lang" -> codeDetectLang(sAny("path").ifBlank { null }, sAny("content").ifBlank { null })
-            "code.slice" -> codeSlice(sAny("path"), i("start", 1), i("end", 50))
+            "code.slice" -> codeSlice(sAny("path"), i("start", 1), i("end", 0))
             "policy.mode" -> policyMode(sAny("mode").ifBlank { null })
             "trajectory.log" -> trajectoryLog(i("limit", 30))
             "tools.groups" -> toolsGroups()
@@ -4978,7 +5081,7 @@ class HarnessBridge(
             "sensors.list" -> sensorsList()
             "sensors.read" -> sensorsRead(sAny("type", "name", "sensor"))
             "torch.set" -> torchSet(args.optBoolean("on", sAny("on", "value", "state") in listOf("1", "true", "on", "yes")))
-            "audio.volume" -> audioVolume(sAny("stream").ifBlank { null }, i("level", i("volume", 5)))
+            "audio.volume" -> audioVolume(sAny("stream").ifBlank { null }, i("level", i("volume", -1)))
             "audio.ringer" -> audioRinger(sAny("mode").ifBlank { null })
             "wakelock.acquire" -> wakelockAcquire(i("ms", 5000).coerceIn(100, 60_000))
             "wakelock.release" -> wakelockRelease()
@@ -5402,12 +5505,19 @@ class HarnessBridge(
                 if (tool.startsWith("github.")) {
                     dispatchGithub(tool, args)
                 } else {
+                    val known = try {
+                        val arr = JSONObject(listTools()).getJSONArray("tools")
+                        (0 until arr.length()).map { arr.getJSONObject(it).optString("name") }
+                    } catch (_: Exception) { emptyList() }
+                    val guess = Hints.closest(tool, known, 3)
+                    val dym = JSONArray(); for (g in guess) dym.put(g)
                     JSONObject().put("ok", false)
                         .put("error", JSONObject()
                             .put("code", "TOOL_NOT_FOUND")
                             .put("message", "unknown tool: $tool")
                             .put("retryable", false)
-                            .put("hint", "call list_tools, tool.search, or tools.help"))
+                            .put("didYouMean", dym)
+                            .put("hint", if (guess.isNotEmpty()) "Did you mean ${guess.joinToString(" or ") { "'$it'" }}? Otherwise call tool.search with a keyword, or list_tools." else "call tool.search with a keyword, or list_tools"))
                         .put("tool", tool).toString()
                 }
             }
@@ -7427,6 +7537,9 @@ class HarnessBridge(
                 while (en.hasMoreElements()) {
                     val e = en.nextElement()
                     val out = File(destDir, e.name)
+                    if (!ToolPolicy.isInside(destDir.canonicalPath, out.canonicalPath)) {
+                        throw SecurityException("zip entry escapes destination: ${e.name}")
+                    }
                     if (e.isDirectory) {
                         out.mkdirs()
                         continue

@@ -1,6 +1,7 @@
 ---
 name: http
 description: Plain HTTP requests and downloads to the workspace.
+triggers: http, https, api, url, download, request, curl, fetch, endpoint, rest, json api, webhook
 ---
 # HTTP
 

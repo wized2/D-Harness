@@ -37,6 +37,7 @@ class SkillsTest {
             val name = lines.firstOrNull { it.startsWith("name:") }?.removePrefix("name:")?.trim()
             assertEquals("${f.name}: front matter name", f.nameWithoutExtension, name)
             assertTrue("${f.name}: needs a description", lines.any { it.startsWith("description:") && it.length > 20 })
+            assertTrue("${f.name}: needs triggers for skill suggestion", lines.any { it.startsWith("triggers:") && it.removePrefix("triggers:").split(',').size >= 3 })
         }
     }
 

@@ -1,6 +1,7 @@
 ---
 name: exec
 description: Run allowlisted binaries and short scripts without a shell.
+triggers: binary, allowlist, run python, run node, execute, interpreter, argv, script, compile
 ---
 # Exec
 
