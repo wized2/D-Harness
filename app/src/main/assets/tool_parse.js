@@ -115,6 +115,9 @@
     return v;
   }
 
+  // Free text must arrive byte for byte: "1.50", "false" or a JSON file body are content, not values.
+  var TEXT_KEYS = /^(content|text|old|new|old_string|new_string|cmd|command|sh|code|message|title|query|pattern|replacement|stdin)$/;
+
   function parseParams(inner) {
     var params = {};
     var re = /<parameter\b([^>]*)>([\s\S]*?)<\/parameter\s*>/gi;
@@ -125,7 +128,7 @@
       found = true;
       var st = attrOf(m[1], 'string');
       // DSML marks strings explicitly (string="true"); honour it so "123" stays a string.
-      params[key] = coerce(m[2], st != null && st.toLowerCase() === 'true');
+      params[key] = coerce(m[2], TEXT_KEYS.test(key) || (st != null && st.toLowerCase() === 'true'));
     }
     if (!found) {
       // <arg_name>value</arg_name> without the parameter wrapper

@@ -46,7 +46,7 @@ Releases are signed with one long-lived key, so updates install over the previou
 
 ## Tool calls
 
-The harness executes tools **only** from a fenced code block tagged `invoke`:
+The model is told to call tools with a fenced code block tagged `invoke`:
 
 ````text
 ```invoke

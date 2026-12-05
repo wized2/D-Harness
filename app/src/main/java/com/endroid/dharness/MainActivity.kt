@@ -49,6 +49,7 @@ class MainActivity : AppCompatActivity() {
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val injectRunnable = Runnable { injectShim(force = false) }
     private var webViewDead = false
+    private var bridge: HarnessBridge? = null
 
     private val fileChooser = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -189,7 +190,8 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         } catch (_: Exception) { }
-        webView.addJavascriptInterface(HarnessBridge(this, webView), "DHarness")
+        bridge = HarnessBridge(this, webView)
+        webView.addJavascriptInterface(bridge!!, "DHarness")
 
         webView.webViewClient = object : WebViewClient() {
             override fun onRenderProcessGone(
@@ -513,6 +515,7 @@ class MainActivity : AppCompatActivity() {
     private val injectPayload: String by lazy {
         val bridgeB64 = assetB64("native_bridge.js")
         val parseB64 = assetB64("tool_parse.js")
+        val uiB64 = assetB64("agent_ui.js")
         val shimB64 = assetB64("shim.js")
         val themeB64 = assetB64("claude_theme.js")
         """
@@ -555,6 +558,7 @@ class MainActivity : AppCompatActivity() {
                     if (existing && existing.stop) existing.stop();
                   } catch(e) {}
                   var bridge = dec('$bridgeB64');
+                  try { (0, eval)(dec('$uiB64')); } catch(e) { console.error('agent_ui', e); }
                   var shim = dec('$shimB64');
                   try { (0, eval)(dec('$parseB64')); } catch(e) { console.error('tool_parse', e); }
                   try { (0, eval)(bridge); } catch(e) { console.error('bridge', e); }
@@ -666,6 +670,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        bridge?.shutdown()
         // Unblock a pending <input type=file> so the page does not wait forever.
         filePathCallback?.onReceiveValue(null)
         filePathCallback = null
@@ -740,7 +745,16 @@ Rules:
 - Close fence: three backticks on their own line
 - Inside: standard function_calls / invoke / parameter XML
 - Several invokes may share one function_calls block
+- The call block must be the LAST thing in your reply. A call followed by more text is treated as an example and is not run
 - After the closed fence: stop. Wait for the real tool result. Do not guess.
+
+## How to work
+- Before a call, say in one short sentence what you are about to do
+- Multi-step job: track it with task.add, then work through the list
+- Look before you change: read a file before editing it, list before deleting
+- After changing something, verify it (read it back, run it) before saying it is done
+- Ask the user before anything destructive or irreversible they did not request
+- Finish with a short plain answer: what you did, what you found, what is left
 
 ### Examples
 
