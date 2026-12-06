@@ -62,6 +62,25 @@ The model is told to call tools with a fenced code block tagged `invoke`:
 - One or more `<invoke>` elements per `<function_calls>`; arguments are `<parameter name="...">` tags
 - After the closing fence the model stops and waits for the real result
 - A call runs automatically only when it ends the reply. A call followed by more text is treated as an example and waits for you to tap **Run**
+
+### Writing files
+
+To save a file the model sends a `write` fence instead of a call. The first line is the header and everything after it is the file, verbatim:
+
+````text
+```write
+@@ write notes/todo.md
+# Todo
+- first item
+```
+````
+
+- `@@ write <path>` replaces the file, `@@ append <path>` adds to it. Folders are created
+- Nothing is escaped, so large files cost no extra tokens and cannot break on quotes or newlines
+- While the file streams in, the block shows as one live line (`Writing notes/todo.md · 12 lines`); afterwards only the tool chip is shown
+- The file text is never scanned for tool calls, so a file that contains example calls cannot run them
+- A file containing ``` fences is written with a four-backtick fence
+- Same rule as calls: the block must end the reply, otherwise it waits for **Run**
 - DSML and JSON tool calls run too, and the model is told to use `invoke` next time. Unclosed calls get an `INCOMPLETE_CALL` error instead of silence
 
 An invalid call returns `ok: false` with `error.code` and `error.hint`, so the model can correct itself.
