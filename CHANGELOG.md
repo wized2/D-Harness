@@ -1,3 +1,15 @@
+## 1.43.0
+
+Only the tool call is hidden now; the model's own words stay visible.
+
+### Changed
+- A reply that says something and then makes a call keeps its text on screen. Only the call block (or the call lines inside a paragraph) is hidden, and the tool chip sits below the text
+- A fenced call block that is still streaming is hidden as soon as it is the last thing in the reply, and shown again if the model keeps writing after it
+- Calls the page cannot isolate safely (for example a bare JSON call inside a paragraph) are still hidden together with the whole reply, as before
+
+### Notes
+- Based on a recording of the real chat.deepseek.com page: a fenced call is a `div.md-code-block` with a Copy/Download banner (its label is whatever the model wrote: xml, text or tool_call), and an unfenced call is one paragraph of spans and line breaks
+
 ## 1.42.0
 
 Agent controls, a responsive chat while tools run, new tool chips, and bug fixes.

@@ -81,7 +81,7 @@
   var CSS = [
     'body{--dh-s:#f3f1ec;--dh-s2:#fff;--dh-t:#1f1915;--dh-m:#6e6862;--dh-b:rgba(31,25,21,.12);--dh-a:#c4623f;--dh-ok:#4c7a45;--dh-er:#b3403a}',
     'body.dark{--dh-s:#262523;--dh-s2:#1b1a19;--dh-t:#f0ede7;--dh-m:#a8a49c;--dh-b:rgba(255,255,255,.11);--dh-a:#e08a68;--dh-ok:#93bb89;--dh-er:#f0928b}',
-    '[data-ds-shim-hidden="1"]{display:none!important}',
+    '[data-ds-shim-hidden="1"],[data-dh-call="1"]{display:none!important}',
     '[data-ds-shim-tagline="1"]{display:flex;flex-direction:column;box-sizing:border-box;width:fit-content;max-width:100%;min-width:200px;margin:6px 0;',
     'border:1px solid var(--dh-b);border-radius:12px;background:var(--dh-s);color:var(--dh-t);font:13px/1.45 system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}',
     '[data-ds-shim-tagline="1"][data-ds-shim-expanded="1"]{width:100%}',
@@ -239,7 +239,70 @@
     };
   }
 
+  /* ── Hiding only the tool call, keeping the model's prose ──────────────────────────────────────
+     Real DeepSeek DOM (recorded): a fenced call is <div.md-code-block> (banner with Copy/Download + <pre>);
+     an unfenced call is ONE <p> whose children are <span>/<br> (tags in span.ds-markdown-html), with any
+     prose in the same paragraph. So: hide the whole .md-code-block, or the run of paragraph children from
+     the opening tag to the closing tag. Anything we cannot isolate safely returns null (caller hides all). */
+  var OPEN = /<\s*(?:[|｜]{1,2}\s*DSML\s*[|｜]{1,2}\s*)?(?:antml:)?(?:function_calls|tool_calls|invoke)\b/i;
+  var CLOSE = /<\s*\/\s*(?:[|｜]{1,2}\s*DSML\s*[|｜]{1,2}\s*)?(?:antml:)?(?:function_calls|tool_calls|calls)\s*>/i;
+  var JSONCALL = /"tool"\s*:/;
+  function squash(t) { return String(t || '').replace(/\s+/g, ''); }
+  function findCallParts(msg) {
+    var main = msg && msg.querySelector && msg.querySelector('div.ds-markdown.ds-assistant-message-main-content');
+    if (!main) return null;
+    var nodes = [], chars = 0, i, j;
+    function covered(el) { for (var k = 0; k < nodes.length; k++) if (nodes[k] === el || nodes[k].contains(el)) return true; return false; }
+    var blocks = main.querySelectorAll('div.md-code-block, pre');
+    for (i = 0; i < blocks.length; i++) {
+      var b = blocks[i];
+      if (covered(b) || b.closest('blockquote, li')) continue;
+      var bt = b.textContent || '';
+      if (OPEN.test(bt) || JSONCALL.test(bt)) { nodes.push(b); chars += squash(bt).length; }
+    }
+    var paras = main.querySelectorAll(':scope > p');
+    for (i = 0; i < paras.length; i++) {
+      var p = paras[i], pt = p.textContent || '';
+      if (covered(p)) continue;
+      if (!OPEN.test(pt)) { if (JSONCALL.test(pt)) return null; continue; }
+      var kids = p.childNodes, start = -1, end = -1;
+      for (j = 0; j < kids.length; j++) { if (OPEN.test(kids[j].textContent || '')) { start = j; break; } }
+      for (j = kids.length - 1; j >= start && start >= 0; j--) { if (CLOSE.test(kids[j].textContent || '')) { end = j; break; } }
+      if (start < 0) return null;
+      if (end < 0) end = kids.length - 1;
+      var run = [];
+      if (start > 0 && kids[start - 1].nodeName === 'BR') start--;
+      if (end + 1 < kids.length && kids[end + 1].nodeName === 'BR') end++;
+      for (j = start; j <= end; j++) { if (kids[j].nodeType !== 1) { if (kids[j].nodeType === 3 && !kids[j].nodeValue.trim()) continue; return null; } run.push(kids[j]); }
+      for (j = 0; j < run.length; j++) { nodes.push(run[j]); chars += squash(run[j].textContent).length; }
+    }
+    if (!nodes.length) return null;
+    return { nodes: nodes, prose: squash(main.textContent).length - chars };
+  }
+  /** Hide only the call. Returns true when the message keeps visible prose (so the caller must not hide it). */
+  function hideCalls(msg) {
+    var parts = findCallParts(msg);
+    if (!parts || parts.prose <= 0) return false;
+    for (var i = 0; i < parts.nodes.length; i++) parts.nodes[i].setAttribute('data-dh-call', '1');
+    return true;
+  }
+  /** While streaming: hide a fenced call block that is the last thing in the reply; show it again if prose follows it. */
+  function syncStreamingCall(msg) {
+    var main = msg && msg.querySelector && msg.querySelector('div.ds-markdown.ds-assistant-message-main-content');
+    if (!main) return;
+    var blocks = main.querySelectorAll(':scope > div.md-code-block'), last = main.lastElementChild;
+    for (var i = 0; i < blocks.length; i++) {
+      var b = blocks[i], t = b.textContent || '', isCall = OPEN.test(t) || JSONCALL.test(t);
+      if (!isCall) continue;
+      if (b === last) b.setAttribute('data-dh-call', '1');
+      else if (!msg.parentElement || msg.parentElement.getAttribute('data-ds-shim-wrapper') !== '1') b.removeAttribute('data-dh-call');
+    }
+  }
+
   return {
+    findCallParts: findCallParts,
+    hideCalls: hideCalls,
+    syncStreamingCall: syncStreamingCall,
     CSS: CSS,
     hasTrailingProse: hasTrailingProse,
     unwrapResult: unwrapResult,

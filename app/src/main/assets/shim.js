@@ -13,7 +13,7 @@
     try { delete window.__DS_TOOL_SHIM__; } catch (e) {}
   }
 
-  const VERSION = '1.32.0';
+  const VERSION = '1.33.0';
   const getConvId = () => location.pathname.split('/').filter(Boolean).pop() || 'unknown';
   const CONFIG = Object.assign({
     debug: false,
@@ -1550,6 +1550,7 @@ async selftest() {
 
   function hideToolCallCodeBlocks() {
     try {
+      if (UI && UI.syncStreamingCall) document.querySelectorAll('div.ds-message').forEach(UI.syncStreamingCall);
       const blocks = document.querySelectorAll('pre code, pre, code');
       for (const el of blocks) {
         if (el.getAttribute('data-dh-tool-hidden') === '1') continue;
@@ -2357,6 +2358,11 @@ async selftest() {
     const w = findWrapper(dsMessage);
     if (!w) return;
     w.setAttribute('data-ds-shim-wrapper', '1');
+    // The reply has prose besides the call: hide only the call block and leave the message in place.
+    if (UI && UI.hideCalls && UI.hideCalls(dsMessage)) {
+      for (const c of w.children) if (c !== keepTagline && c.getAttribute && c.getAttribute('data-ds-shim-hidden') === '1') c.removeAttribute('data-ds-shim-hidden');
+      return;
+    }
     for (const c of w.children) {
       if (c === keepTagline) continue;
       if (c.getAttribute && c.getAttribute('data-ds-shim-tagline') === '1' && c !== keepTagline) {
@@ -2492,6 +2498,12 @@ async selftest() {
   }
 
   function applyHiding(wrapper, tagline) {
+    const own = wrapper.querySelector(':scope > div.ds-message');
+    if (own && UI && UI.hideCalls && UI.hideCalls(own)) {
+      if (tagline && own.nextSibling !== tagline) own.after(tagline); // chip sits under the prose, where the call was
+      for (const child of wrapper.children) if (child !== tagline && child.getAttribute('data-ds-shim-hidden') === '1') child.removeAttribute('data-ds-shim-hidden');
+      return;
+    }
     for (const child of wrapper.children) {
       if (child === tagline) continue;
       if (child.getAttribute('data-ds-shim-hidden') !== '1') {
@@ -3607,6 +3619,7 @@ async function maybeAutoContinue() {
       style.remove();
       document.querySelectorAll('[data-ds-shim-tagline]').forEach(el => el.remove());
       document.querySelectorAll('[data-ds-shim-hidden]').forEach(el => el.removeAttribute('data-ds-shim-hidden'));
+      document.querySelectorAll('[data-dh-call]').forEach(el => el.removeAttribute('data-dh-call'));
       document.querySelectorAll('[data-ds-shim-wrapper]').forEach(el => el.removeAttribute('data-ds-shim-wrapper'));
       fab.remove(); panel.remove(); toast.remove();
       if (iframe) iframe.remove();

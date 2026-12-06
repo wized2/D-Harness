@@ -11,8 +11,8 @@ android {
         applicationId = "com.endroid.dharness"
         minSdk = 26
         targetSdk = 35
-        versionCode = 96
-        versionName = "1.42.0"
+        versionCode = 97
+        versionName = "1.43.0"
         resourceConfigurations += listOf("en")
     }
 
