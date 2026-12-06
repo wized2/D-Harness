@@ -2,6 +2,10 @@
 
 Only the tool call is hidden now; the model's own words stay visible.
 
+### Added
+- **Write blocks**: to save a file the model sends a fence whose first line is `@@ write <path>` (or `@@ append <path>`) and then the raw file. No tool XML, no JSON escaping, so big files are easy and cheap to write. The harness runs `workspace.write` / `workspace.append` with the exact text
+- While a file streams in, the block collapses to one live line (`Writing src/app.py · 141 lines`); afterwards only the tool chip shows. File contents are never scanned for tool calls, so a file that contains example calls cannot run them
+
 ### Changed
 - Agent instructions: when calling a tool, send only the call; no intro or explanation
 - Words the model still writes next to a call are shown as a small muted thinking note instead of normal text

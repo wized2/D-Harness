@@ -2950,6 +2950,10 @@ async function maybeAutoContinue() {
       var path = a0('path') || a0('file') || 'file';
       return phase === 'run' ? ('Reading ' + path) : ('Read ' + path);
     }
+    if (name === 'workspace.append') {
+      var apath = a0('path') || a0('file') || 'file';
+      return phase === 'run' ? ('Appending to ' + apath) : ('Appended to ' + apath);
+    }
     if (name.indexOf('workspace.write') === 0) {
       var path = a0('path') || a0('file') || 'file';
       return phase === 'run' ? ('Writing ' + path) : ('Wrote ' + path);
@@ -3357,12 +3361,14 @@ async function maybeAutoContinue() {
       || el.querySelector('div.ds-markdown')
       || el;
     if (!main) return;
-    let text = (main.textContent || '').trim();
+    // Write blocks ("@@ write <path>" fences) carry whole files: take them from the DOM and never parse their text as calls.
+    const writes = (UI && UI.extractWrites) ? UI.extractWrites(el) : [];
+    let text = writes.length ? UI.textWithoutWrites(el) : (main.textContent || '').trim();
     // Drop obvious thinking/reasoning lead-ins if model mixed them (API: THINK vs RESPONSE)
     text = text.replace(/^(Thinking|Reasoning|思考)[\s\S]*?(?=\{\s*"tool")/i, '');
-    if (!text) return;
-    let tools = extractAllToolCalls(text);
-    if (!tools.length) {
+    if (!text && !writes.length) return;
+    let tools = text ? extractAllToolCalls(text) : [];
+    if (!tools.length && !writes.length) {
       // A call that was opened and never closed (model cut off): say so instead of staying silent.
       const P = window.__DH_PARSE__;
       const inc = P && P.incompleteError ? P.incompleteError(text) : null;
@@ -3378,6 +3384,7 @@ async function maybeAutoContinue() {
         return;
       }
     }
+    if (writes.length) tools = tools.concat(writes);
     try { sendPromptContext(msgs, el); } catch (_) {}
 
     // Dedupe: if every tool already done, restore chip only
@@ -3406,7 +3413,7 @@ async function maybeAutoContinue() {
     if (+info.id <= baseline.get(sid) && !streamedHere.has(mk)) { log('skipped (was already on screen at load):', mk); return; }
 
     handled.add(mk);
-    const reason = stopped ? 'Agent paused' : (UI && UI.hasTrailingProse(text) ? 'Quoted call' : '');
+    const reason = stopped ? 'Agent paused' : (UI && (UI.hasTrailingProse(text) || (writes.length && UI.proseAfterWrites(el))) ? 'Quoted call' : '');
     if (reason && tools.some(t => !t.error)) {
       heldCalls = { el, mk, reason, tools };
       updateBar();
