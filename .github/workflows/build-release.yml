@@ -1,12 +1,17 @@
 name: CI & Release
 
+# Changes that only touch tools/ do not run this workflow.
 # Pull requests: check JS, run unit tests, build the R8-shrunk release APK (debug-signed test build).
 # Pushes to main: the same checks, then sign with the release key and publish a GitHub release.
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'tools/**'
   pull_request:
+    paths-ignore:
+      - 'tools/**'
   workflow_dispatch:
 
 concurrency:

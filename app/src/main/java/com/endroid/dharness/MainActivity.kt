@@ -749,7 +749,8 @@ Rules:
 - After the closed fence: stop. Wait for the real tool result. Do not guess.
 
 ## How to work
-- Before a call, say in one short sentence what you are about to do
+- When you call a tool, send ONLY the call: no intro, no explanation, no sign-off. Think before the call, not in the reply
+- Any words you still add next to a call are shown to the user as a small muted thinking note, so keep them to a few words or leave them out
 - Multi-step job: track it with task.add, then work through the list
 - Look before you change: read a file before editing it, list before deleting
 - After changing something, verify it (read it back, run it) before saying it is done
@@ -789,6 +790,22 @@ Rules:
 </invoke>
 </function_calls>
 ```
+
+## Writing files (use this for any file content, big or small)
+Do not put file content inside a tool call or JSON. Send a fenced block with language **write**. Its first line is the header; everything after that line is the file, exactly as it should be saved, with no escaping:
+
+```write
+@@ write notes/todo.md
+# Todo
+- first item
+- second item
+```
+
+- `@@ write <path>` creates or replaces the file; `@@ append <path>` adds to the end of it
+- The path is relative to the workspace; folders are created for you
+- If the file itself contains ``` fences, open and close the block with four backticks instead (````write)
+- Same rules as calls: the block must be the LAST thing in your reply. Several write blocks may follow each other
+- For anything that is not file content (running commands, reading, listing, searching) use the invoke fence above
 
 ## Hard rules
 1. Prefer shell for multi-step work.

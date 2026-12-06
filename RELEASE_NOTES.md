@@ -1,18 +1,14 @@
-# D-Harness 1.42.0
+# D-Harness 1.43.0
 
-You are in control of the agent, and the chat stays responsive while it works.
+Only the tool call is hidden; what the model says around it stays visible.
 
 ## New
-- Stop button with live step and timer; send the paused result later or dismiss it
-- Tap a tool step to see and copy its input and output
-- Tools no longer freeze the page while they run
+- Write blocks: the model saves a file by sending `@@ write <path>` and the raw content; it shows as a live "Writing …" line, then a tool chip
 
-## Fixes
-- Quoted example calls no longer run by themselves
-- First tool call in a new chat is no longer skipped
-- Results are sent once, with full error hints
-- File content and commands are passed through unchanged
-- Readable chips in light and dark themes
+## Changed
+- The model is told to send only the call; any words it still adds show as a muted thinking note
+- Text before a call now stays on screen, with the tool chip under it
+- A call that is still being written is hidden as soon as it is the last thing in the reply
 
 ## Install
 Releases are signed with one key. If an older build was signed differently, uninstall it first.
