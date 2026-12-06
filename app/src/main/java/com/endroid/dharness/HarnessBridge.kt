@@ -29,6 +29,8 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import java.util.concurrent.CountDownLatch
 import android.os.Environment
@@ -69,6 +71,10 @@ class HarnessBridge(
     private val webView: WebView
 ) {
     private val io = Executors.newFixedThreadPool(6)
+
+    /** One looper thread for tool calls: keeps them ordered, like the WebView's own bridge thread. */
+    private val toolThread = HandlerThread("dharness-tools").apply { start() }
+    private val toolHandler = Handler(toolThread.looper)
     private val mem = context.getSharedPreferences("dharness_mem", Context.MODE_PRIVATE)
     private val keys = SecureStore.keys(context)
     private val settings = context.getSharedPreferences("dharness_settings", Context.MODE_PRIVATE)
@@ -3989,6 +3995,28 @@ class HarnessBridge(
         }
     }
 
+
+    /**
+     * Same as [invokeJson] but off the page's JavaScript thread, so the chat stays responsive while a
+     * tool runs. The envelope is delivered to window.__dHarnessCb(callbackId, json).
+     */
+    @JavascriptInterface
+    fun invokeAsync(toolName: String, argsJson: String?, requestId: String?, callbackId: String) {
+        toolHandler.post {
+            val out = try {
+                invokeJson(toolName, argsJson, requestId)
+            } catch (t: Throwable) {
+                // Includes OutOfMemoryError: the page must always get an answer.
+                envelope(false, error = t.message ?: t.javaClass.simpleName, tool = ToolPolicy.canonical(toolName), requestId = requestId)
+            }
+            deliver(callbackId, out)
+        }
+    }
+
+    /** Called when the activity is destroyed; a running tool finishes, queued ones are dropped. */
+    fun shutdown() {
+        toolThread.quit()
+    }
 
     private fun toolSearchCatalog(query: String): String {
         val q = query.trim().lowercase()

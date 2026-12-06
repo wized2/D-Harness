@@ -13,7 +13,7 @@
     try { delete window.__DS_TOOL_SHIM__; } catch (e) {}
   }
 
-  const VERSION = '1.31.0';
+  const VERSION = '1.32.0';
   const getConvId = () => location.pathname.split('/').filter(Boolean).pop() || 'unknown';
   const CONFIG = Object.assign({
     debug: false,
@@ -152,151 +152,8 @@
 
   const style = document.createElement('style');
   style.id = '__ds_shim_style__';
-  style.textContent = `
-    [data-ds-shim-hidden="1"] { display: none !important; }
-
-    [data-ds-shim-tagline="1"] {
-      display: inline-flex !important;
-      flex-direction: column;
-      align-items: stretch;
-      height: auto;
-      min-height: 0;
-      padding: 0;
-      margin: 4px 0 6px 0;
-      cursor: pointer;
-      user-select: none;
-      width: auto;
-      max-width: min(100%, 280px);
-      border-radius: 10px;
-      border: 1px solid var(--dsw-alias-border, rgba(120,150,180,0.12));
-      background: var(--dsw-alias-bg-elevated, rgba(120,150,180,0.06));
-      color: var(--dsw-alias-label-secondary, rgba(180,195,210,0.9));
-      font: 13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
-      transition: background .15s ease, border-color .15s ease;
-      -webkit-tap-highlight-color: transparent;
-      overflow: hidden;
-      contain: layout style paint;
-      will-change: transform;
-    }
-    [data-ds-shim-tagline="1"]:hover {
-      background: var(--dsw-alias-bg-hover, rgba(120,150,180,0.10));
-    }
-    [data-ds-shim-tagline="1"] .ds-shim-inner {
-      display: flex; align-items: center; gap: 8px;
-      min-height: 32px; padding: 6px 10px;
-    }
-    [data-ds-shim-tagline="1"] .ds-shim-ico {
-      width: 16px; height: 16px;
-      display: inline-flex; align-items: center; justify-content: center;
-      opacity: .8; flex-shrink: 0;
-    }
-    [data-ds-shim-tagline="1"] .ds-shim-ico svg { display: block; width: 100%; height: 100%; }
-    [data-ds-shim-tagline="1"][data-ds-shim-running="1"] .ds-shim-ico {
-      animation: dsshim-pulse-ico 1.2s ease-in-out infinite;
-    }
-    @keyframes dsshim-pulse-ico { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
-    [data-ds-shim-tagline="1"] .ds-shim-txt {
-      font-weight: 600; font-size: 13px; flex: 1;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      color: var(--dsw-alias-label-primary, inherit);
-    }
-    [data-ds-shim-tagline="1"][data-ds-shim-err="1"] .ds-shim-txt { color: #f88; }
-    [data-ds-shim-tagline="1"] .ds-shim-sub {
-      font-weight: 400; font-size: 12px; opacity: .7;
-      margin-left: auto; padding-left: 8px; white-space: nowrap;
-    }
-    [data-ds-shim-tagline="1"] .ds-shim-chev {
-      width: 14px; height: 14px;
-      display: inline-flex; align-items: center; justify-content: center;
-      opacity: .55; margin-left: 4px; transition: transform .2s ease;
-    }
-    [data-ds-shim-tagline="1"] .ds-shim-chev svg { display: block; }
-    [data-ds-shim-tagline="1"][data-ds-shim-expanded="1"] .ds-shim-chev { transform: rotate(180deg); }
-    [data-ds-shim-tagline="1"] .ds-shim-panel {
-      display: none;
-      border-top: 1px solid var(--dsw-alias-border, rgba(120,150,180,0.12));
-      padding: 10px 12px 12px;
-      background: var(--dsw-alias-bg-elevated, rgba(0,0,0,0.12));
-    }
-    [data-ds-shim-tagline="1"][data-ds-shim-expanded="1"] .ds-shim-panel { display: block; }
-    [data-ds-shim-tagline="1"] .ds-shim-panel-title {
-      font-size: 12px; font-weight: 600; opacity: .75; margin-bottom: 8px;
-      letter-spacing: 0.02em;
-    }
-    [data-ds-shim-tagline="1"] .ds-shim-step {
-      display: flex; gap: 8px; align-items: flex-start;
-      padding: 6px 0; font-size: 12px; line-height: 1.35;
-      border-bottom: 1px solid rgba(120,150,180,0.08);
-    }
-    [data-ds-shim-tagline="1"] .ds-shim-step:last-child { border-bottom: none; }
-    [data-ds-shim-tagline="1"] .ds-shim-step-ico {
-      width: 14px; flex-shrink: 0; opacity: .65; margin-top: 2px;
-    }
-    [data-ds-shim-tagline="1"] .ds-shim-step-body { flex: 1; min-width: 0; }
-    [data-ds-shim-tagline="1"] .ds-shim-step-name { font-weight: 600; word-break: break-word; }
-    [data-ds-shim-tagline="1"] .ds-shim-step-desc { opacity: .7; font-size: 11.5px; margin-top: 2px; }
-    [data-ds-shim-tagline="1"] .ds-shim-step.err .ds-shim-step-name { color: #f88; }
-    [data-ds-shim-tagline="1"] {
-      margin: 4px 0 6px;
-      border-radius: 10px;
-      border: 1px solid rgba(120,150,180,0.12);
-      background: rgba(40,48,58,0.35);
-      box-shadow: none;
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-      overflow: hidden;
-    }
-    [data-ds-shim-tagline="1"] .ds-shim-inner {
-      padding: 6px 10px;
-      gap: 8px;
-      min-height: 0;
-    }
-    [data-ds-shim-tagline="1"] .ds-shim-chip {
-      font-family: ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-      font-size: 11px; font-weight: 500;
-      padding: 2px 7px; border-radius: 6px;
-      background: rgba(255,255,255,0.06);
-      color: rgba(220,220,215,0.92);
-      border: 1px solid rgba(255,255,255,0.08);
-      display: inline-flex; align-items: center; gap: 5px;
-      margin-top: 3px; max-width: 100%;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      transition: all 0.2s ease;
-      cursor: default;
-    }
-    [data-ds-shim-tagline="1"] .ds-shim-chip:hover {
-      background: rgba(120,150,180,0.20);
-      border-color: rgba(120,150,180,0.30);
-      transform: translateY(-1px);
-    }
-    [data-ds-shim-tagline="1"] .ds-shim-chip::before {
-      content: ""; width: 6px; height: 6px; border-radius: 50%;
-      background: #5ad; flex-shrink: 0;
-    }
-    .ds-shim-step-ico {
-      width: 6px; height: 6px; border-radius: 50%; display: inline-block;
-      background: rgba(255,255,255,0.35); margin-right: 6px; flex-shrink: 0;
-    }
-    .ds-shim-step-ico[data-state="run"] {
-      background: #c4c4bc; animation: dsshim-pulse 1.1s ease-in-out infinite;
-    }
-    .ds-shim-step-ico[data-state="ok"] { background: #7d9b76; }
-    .ds-shim-step-ico[data-state="err"] { background: #c77; }
-
-    [data-ds-shim-tagline="1"][data-running="1"] .ds-shim-chip::before {
-      background: #4af; box-shadow: 0 0 0 0 rgba(68,170,255,0.5);
-      animation: dsshim-pulse 1.2s ease-in-out infinite;
-    }
-    [data-ds-shim-tagline="1"][data-error="1"] .ds-shim-chip {
-      background: rgba(255,100,100,0.10);
-      border-color: rgba(255,100,100,0.28);
-      color: #fbb;
-    }
-    [data-ds-shim-tagline="1"][data-error="1"] .ds-shim-chip::before { background: #f77; }
-    @media (pointer: coarse) {
-      [data-ds-shim-tagline="1"] .ds-shim-inner { min-height: 32px; }
-    }
-
+  const UI = window.__DH_UI__;
+  style.textContent = (UI ? UI.CSS : '') + `
     #__ds_shim_fab {
       position: fixed; z-index: 2147483645;
       width: 28px; height: 28px;
@@ -2543,11 +2400,23 @@ async selftest() {
     renderChainSteps(tl);
   }
 
+  const isUserMessage = (m) => !m.querySelector('div.ds-markdown') && !firstText(m).startsWith('TOOL_RESULT:');
+  /** True when a real user message sits between the chip and this reply: that starts a new chain. */
+  function userSpokeBetween(tagline, dsMessage) {
+    const all = Array.prototype.slice.call(document.querySelectorAll('div.ds-message'));
+    const to = all.indexOf(dsMessage);
+    for (let i = to - 1; i >= 0; i--) {
+      if (all[i].parentElement && all[i].parentElement.contains(tagline)) return false;
+      if (isUserMessage(all[i])) return true;
+    }
+    return false;
+  }
+
   function getOrCreateChain(dsMessage) {
     const conv = getConvId();
     const now = Date.now();
     if (toolChain && toolChain.conv === conv && toolChain.tagline && toolChain.tagline.isConnected
-        && (now - toolChain.lastAt) < 90000) {
+        && (now - toolChain.lastAt) < 600000 && !userSpokeBetween(toolChain.tagline, dsMessage)) {
       toolChain.lastAt = now;
       hideMsgBody(dsMessage, toolChain.tagline);
       return toolChain;
@@ -2597,30 +2466,14 @@ async selftest() {
 
     const panel = document.createElement('div');
     panel.className = 'ds-shim-panel';
-    panel.innerHTML = '<div class="ds-shim-panel-title">Thoughts</div><div class="ds-shim-steps"></div>';
+    panel.innerHTML = '<div class="ds-shim-steps"></div>';
     el.appendChild(panel);
     return el;
   }
 
   function renderChainSteps(tagline) {
     const box = tagline.querySelector('.ds-shim-steps');
-    if (!box) return;
-    const steps = tagline._dsSteps || [];
-    box.innerHTML = steps.map(function (s) {
-      const err = s.err ? ' err' : '';
-      const desc = s.desc ? '<div class="ds-shim-step-desc">' + esc(s.desc) + '</div>' : '';
-      const chip = s.tool ? '<span class="ds-shim-chip">' + esc(s.tool) + '</span>' : '';
-      return '<div class="ds-shim-step' + err + '">' +
-        '<span class="ds-shim-step-ico" data-state="' + (s.running ? 'run' : (s.err ? 'err' : 'ok')) + '"></span>' +
-        '<div class="ds-shim-step-body"><div class="ds-shim-step-name">' + esc(s.title || s.tool || 'step') + '</div>' +
-        desc + chip + '</div></div>';
-    }).join('');
-    const sub = tagline.querySelector('.ds-shim-sub');
-    if (sub) {
-      const n = steps.length;
-      const running = steps.some(function (s) { return s.running; });
-      sub.textContent = running ? (n === 1 ? 'In progress' : (n + ' in progress')) : (n === 1 ? 'Done' : (n + ' done'));
-    }
+    if (box && UI) UI.renderSteps(box, tagline._dsSteps || []);
   }
 
   function updateTagline(tagline, preview, isError, running) {
@@ -2656,16 +2509,17 @@ async selftest() {
     if (!tagline) {
       tagline = createTagline(preview, isError, running);
       wrapper.insertBefore(tagline, wrapper.firstChild);
-      tagline.onclick = () => {
-        const expanded = tagline.getAttribute('data-ds-shim-expanded') === '1';
-        tagline.setAttribute('data-ds-shim-expanded', expanded ? '0' : '1');
-        // Keep raw tool JSON collapsed by default; panel shows structured steps
-        for (const c of wrapper.children) {
-          if (c === tagline) continue;
-          if (!expanded) c.setAttribute('data-ds-shim-hidden', '1');
-          else c.setAttribute('data-ds-shim-hidden', '1'); // always hide raw JSON body
-        }
+      const head = tagline.querySelector('.ds-shim-inner');
+      head.setAttribute('role', 'button');
+      head.setAttribute('tabindex', '0');
+      head.setAttribute('aria-expanded', 'false');
+      const toggle = () => {
+        const open = tagline.getAttribute('data-ds-shim-expanded') !== '1';
+        tagline.setAttribute('data-ds-shim-expanded', open ? '1' : '0');
+        head.setAttribute('aria-expanded', open ? 'true' : 'false');
       };
+      head.onclick = toggle;
+      head.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } };
     }
     if (runLabel) tagline._dsRunLabel = runLabel;
     if (doneLabel) tagline._dsDoneLabel = doneLabel;
@@ -2764,6 +2618,101 @@ async function maybeAutoContinue() {
   const baseline = new Map();
 
 
+  // ── Agent controls: Stop, Resume, approve held calls ───────
+  let stopped = false;
+  let runningTool = null;
+  let heldResult = null;   // finished tool whose result was not sent because the user paused
+  let heldCalls = null;    // calls that need a tap before they run
+  const bar = UI ? UI.createBar() : null;
+
+  function updateBar() {
+    if (!bar) return;
+    if (runningTool) {
+      bar.show({
+        key: 'run:' + runningTool.since + ':' + stopped, busy: true, since: runningTool.since,
+        label: stopped ? 'Pausing after this step' : runningTool.label,
+        actions: stopped ? [] : [{ label: 'Stop', run: stopAgent }]
+      });
+    } else if (heldCalls) {
+      const n = heldCalls.tools.length;
+      bar.show({
+        key: 'calls:' + heldCalls.mk, label: heldCalls.reason + ' · not run',
+        actions: [
+          { label: n > 1 ? 'Run ' + n : 'Run', primary: true, run: runHeldCalls },
+          { label: 'Dismiss', run: () => { heldCalls = null; updateBar(); } }
+        ]
+      });
+    } else if (heldResult) {
+      bar.show({
+        key: 'held:' + heldResult.sig, label: 'Agent paused',
+        actions: [
+          { label: 'Send result', primary: true, run: resumeAgent },
+          { label: 'Dismiss', run: () => { heldResult = null; updateBar(); } }
+        ]
+      });
+    } else if (!stopped && toolsSinceUser > 0 && isGenerating()) {
+      bar.show({ key: 'think', busy: true, label: 'Working · step ' + toolsSinceUser, actions: [{ label: 'Stop', run: stopAgent }] });
+    } else {
+      bar.hide();
+    }
+  }
+
+  function stopAgent() {
+    stopped = true;
+    if (isGenerating()) {
+      // DeepSeek's send button doubles as its stop button while a reply streams.
+      const b = Array.prototype.find.call(document.querySelectorAll(SEND_SELECTOR), x => btnIcon(x).startsWith(STOP_ICON_PREFIX));
+      if (b) b.click();
+    }
+    try { const n = N(); if (n && n.agentStop) n.agentStop(); } catch (_) {}
+    updateBar();
+  }
+
+  async function resumeAgent() {
+    const held = heldResult;
+    if (!held) return;
+    stopped = false;
+    heldResult = null;
+    updateBar();
+    const sent = await sendToolResultOnce(held.payload, held.sig);
+    if (sent && DONE[held.sig]) { DONE[held.sig].sent = true; delete DONE[held.sig].payload; saveDone(); }
+    else if (!sent) { heldResult = held; stopped = true; updateBar(); }
+  }
+
+  function runHeldCalls() {
+    const h = heldCalls;
+    if (!h || busy) return;
+    heldCalls = null;
+    stopped = false;
+    runQueue(h.el, h.tools, h.mk);
+    updateBar();
+  }
+
+  /** The user typed a new message: it takes over from whatever the agent was doing. */
+  function onUserTurn() {
+    toolsSinceUser = 0;
+    heldCalls = null;
+    heldResult = null;
+    stopped = !!runningTool;
+    updateBar();
+  }
+  const isRealConv = (id) => String(id).length >= 6 && id !== 'unknown';
+  function onTrustedSend(ev) {
+    if (!ev.isTrusted) return;
+    const input = getInput();
+    if (ev.type === 'click') {
+      const b = ev.target && ev.target.closest && ev.target.closest(SEND_SELECTOR);
+      if (!b) return;
+      if (btnIcon(b).startsWith(STOP_ICON_PREFIX)) { stopped = true; updateBar(); return; }
+    } else if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing || ev.target !== input) {
+      return;
+    }
+    // Enter may only add a newline on phones: it counts as sending once the box has emptied.
+    if (input && input.value.trim()) setTimeout(() => { if (!input.value.trim()) onUserTurn(); }, 250);
+  }
+  document.addEventListener('click', onTrustedSend, true);
+  document.addEventListener('keydown', onTrustedSend, true);
+
   async function invokeToolByName(tname, args) {
     args = args || {};
     const name = String(tname || '').trim();
@@ -2800,9 +2749,15 @@ async function maybeAutoContinue() {
         ? DHarness
         : (nat && typeof nat.invokeJson === 'function' ? nat : null);
       if (dh) {
-        let raw = (dh === nat)
-          ? dh.invokeJson(name, args, requestId)
-          : dh.invokeJson(name, JSON.stringify(args), requestId);
+        // Async keeps the page responsive (timer, Stop button, scrolling) while a tool runs.
+        let raw;
+        if (nat && typeof nat.invokeAsync === 'function' && window.DHarness && window.DHarness.invokeAsync) {
+          raw = nat.invokeAsync(name, args, requestId);
+        } else {
+          raw = (dh === nat)
+            ? dh.invokeJson(name, args, requestId)
+            : dh.invokeJson(name, JSON.stringify(args), requestId);
+        }
         if (raw && typeof raw.then === 'function') raw = await raw;
         let parsed = raw;
         if (typeof raw === 'string') {
@@ -3072,69 +3027,50 @@ async function maybeAutoContinue() {
     } catch (e) { log('agentBegin', e); }
 
     let res;
+    const startedIn = getConvId();
+    const startedAt = Date.now();
+    runningTool = { label: runLabel, since: startedAt };
+    updateBar();
     try {
       const result = await invokeToolByName(tname, tool.obj.args || {});
       res = { ok: true, result };
     } catch (err) {
-      res = { ok: false, error: String(err && err.message || err) };
+      // Keep the native error object (code, hint, didYouMean) so the model can correct itself.
+      res = { ok: false, error: String(err && err.message || err), result: err && err.payload };
+    } finally {
+      runningTool = null;
     }
     log('result:', res);
+    const un = UI ? UI.unwrapResult(res.result) : { data: res.result, error: null, hints: [] };
+    const errorObj = res.ok ? null : (un.error || { message: res.error });
     try {
       if (toolChain && toolChain.tagline && toolChain.tagline._dsSteps && toolChain.tagline._dsSteps.length) {
         const last = toolChain.tagline._dsSteps[toolChain.tagline._dsSteps.length - 1];
         if (last && last.running) {
           last.running = false;
           last.err = !res.ok;
-          last.title = res.ok ? doneLabel : ((doneLabel || last.title || last.tool) + ' failed');
-          last.tool = res.ok ? doneLabel : last.tool;
-          last.desc = '';
+          last.title = res.ok ? doneLabel : (runLabel + ' failed');
+          last.tool = last.title;
+          last.ms = Date.now() - startedAt;
+          if (UI) {
+            last.input = Object.keys(args).length ? UI.formatDetail(args) : '';
+            last.output = UI.formatDetail(res.ok ? un.data : errorObj);
+          }
         }
         toolChain.lastAt = Date.now();
         refreshChainHeader(false);
       }
     } catch (_) {}
 
-
-    let resultPayload = res.result;
-    if (typeof resultPayload === 'string') {
-      const s = resultPayload.trim();
-      if ((s.startsWith('{') && s.endsWith('}')) || (s.startsWith('[') && s.endsWith(']'))) {
-        try { resultPayload = JSON.parse(s); } catch (_) {}
-      }
-    }
     const preview = doneLabel || (res.ok ? tname : 'error');
-    const t1 = Date.now();
-    let payloadObj = {
-      ok: res.ok,
-      data: resultPayload,
-      result: resultPayload,
-      meta: { ms: 0, tool: tname }
-    };
-    if (res.error != null) {
-      if (res.error && typeof res.error === 'object') payloadObj.error = res.error;
-      else {
-        try {
-          const p = JSON.parse(String(res.error));
-          payloadObj.error = (p && typeof p === 'object') ? p : { message: String(res.error) };
-        } catch (_) {
-          payloadObj.error = { message: String(res.error) };
-        }
-      }
-    }
-    // Surface native typed errors already on data
-    if (res.ok === false && resultPayload && typeof resultPayload === 'object' && resultPayload.error && !payloadObj.error) {
-      payloadObj.error = resultPayload.error;
-    }
-    // Hints for the model: format notes from the parser (e.g. "next time use invoke") first, then native
-    // ones (skill suggestions). Native hints are moved up so they are not sent twice under data/result.
-    try {
-      const hints = Array.isArray(tool.hints) ? tool.hints.slice() : [];
-      if (resultPayload && typeof resultPayload === 'object' && !Array.isArray(resultPayload) && Array.isArray(resultPayload.hints)) {
-        resultPayload.hints.forEach(function (h) { hints.push(h); });
-        delete resultPayload.hints;
-      }
-      if (hints.length) payloadObj.hints = hints.slice(0, 4);
-    } catch (_) {}
+    // One copy of the data only: every duplicated byte is spent from the model's context.
+    const payloadObj = { ok: res.ok };
+    if (un.data != null) payloadObj.data = un.data;
+    if (errorObj) payloadObj.error = errorObj;
+    payloadObj.meta = { ms: Date.now() - startedAt, tool: tname };
+    // Format notes from the parser first, then native skill suggestions.
+    const hints = (Array.isArray(tool.hints) ? tool.hints : []).concat(un.hints);
+    if (hints.length) payloadObj.hints = hints.slice(0, 4);
     let payload = 'TOOL_RESULT: ' + JSON.stringify(payloadObj);
     if (payload.length > CONFIG.maxResultChars + 20) {
       const approx = payload.length;
@@ -3220,6 +3156,17 @@ async function maybeAutoContinue() {
       if (n && typeof n.agentEnd === 'function') n.agentEnd();
     } catch (e) { log('agentEnd', e); }
 
+    if (isRealConv(startedIn) && getConvId() !== startedIn) {
+      // The user opened another chat while the tool ran: never post the result there.
+      showToast('Chat changed: tool result was not sent', 2600);
+      stopped = true;
+      return;
+    }
+    if (stopped) {
+      heldResult = { payload, sig };
+      updateBar();
+      return;
+    }
     const sent = await sendToolResultOnce(payload, sig);
     if (sent && DONE[sig]) { DONE[sig].sent = true; delete DONE[sig].payload; saveDone(); }
     else if (!sent) {
@@ -3249,7 +3196,6 @@ async function maybeAutoContinue() {
     for (const wrapper of wrappers) {
       const tagline = wrapper.firstElementChild;
       if (!tagline || tagline.getAttribute('data-ds-shim-tagline') !== '1') continue;
-      if (tagline.getAttribute('data-ds-shim-expanded') === '1') continue;
       for (const c of wrapper.children) {
         if (c === tagline) continue;
         if (c.getAttribute('data-ds-shim-hidden') !== '1') {
@@ -3272,7 +3218,7 @@ async function maybeAutoContinue() {
       const c = collapsedByMsg.get(mkOf(info));
       if (!c) continue;
       // Followers of a unified chain: hide body only, no new chip
-      if (c.chainFollower || (toolChain && toolChain.tagline && toolChain.tagline.isConnected)) {
+      if (c.chainFollower) {
         hideMsgBody(el, toolChain && toolChain.tagline);
         continue;
       }
@@ -3305,6 +3251,22 @@ async function maybeAutoContinue() {
     if (toolChain && toolChain.tagline && !toolChain.tagline.isConnected) {
       toolChain = null;
     }
+  }
+
+  // Replies seen while they streamed are new, even if the first scan happens after they finished.
+  const streamedHere = new Set();
+  let streamSample = { mk: '', len: 0 };
+  function noteStreaming(msgs) {
+    const el = msgs[msgs.length - 1];
+    if (!el || !el.querySelector('div.ds-markdown')) return;
+    const info = msgInfo(el);
+    if (!info || !isRealId(info.id)) return;
+    // A loading spinner also looks "busy", so require the text to grow before trusting it as new:
+    // otherwise an old reply could have its tool call run again.
+    const mk = (info.sessionId || getConvId()) + ':' + info.id;
+    const len = (el.textContent || '').length;
+    if (streamSample.mk === mk && len > streamSample.len) streamedHere.add(mk);
+    streamSample = { mk, len };
   }
 
   let settle = { el: null, len: -1, at: 0 };
@@ -3356,7 +3318,7 @@ async function maybeAutoContinue() {
     if (busy) {
       // Auto-recover if busy stuck (prevents 8-9 tool stop)
       if (!scanForToolCalls._busySince) scanForToolCalls._busySince = Date.now();
-      if (Date.now() - scanForToolCalls._busySince > 30000) {
+      if (!runningTool && Date.now() - scanForToolCalls._busySince > 30000) {
         log('busy watchdog: clearing stuck busy after 30s');
         busy = false;
         scanForToolCalls._busySince = 0;
@@ -3429,13 +3391,25 @@ async function maybeAutoContinue() {
       return;
     }
 
-    if (+info.id <= baseline.get(sid)) { log('skipped (was already on screen at load):', mk); return; }
+    if (+info.id <= baseline.get(sid) && !streamedHere.has(mk)) { log('skipped (was already on screen at load):', mk); return; }
 
     handled.add(mk);
+    const reason = stopped ? 'Agent paused' : (UI && UI.hasTrailingProse(text) ? 'Quoted call' : '');
+    if (reason && tools.some(t => !t.error)) {
+      heldCalls = { el, mk, reason, tools };
+      updateBar();
+      return;
+    }
+    if (reason) return;
+    runQueue(el, tools, mk);
+  }
+
+  function runQueue(el, tools, mk) {
     busy = true;
-    (async function runQueue() {
+    (async () => {
       try {
         for (let i = 0; i < tools.length; i++) {
+          if (stopped) break;
           const tool = tools[i];
           const sig = mk + ':' + hashStr(tool.full || tool.raw || JSON.stringify(tool.obj || tool)) + ':' + i;
           if (CONFIG.dedupe && DONE[sig] && DONE[sig].sent) {
@@ -3484,6 +3458,7 @@ async function maybeAutoContinue() {
         setStatus('error');
       } finally {
         busy = false;
+        updateBar();
       }
     })();
   }
@@ -3542,6 +3517,8 @@ async function maybeAutoContinue() {
       restoreCollapsed(msgs);
       pruneEmptyToolChips();
       reapplyHiding();
+      if (isGenerating()) noteStreaming(msgs);
+      updateBar();
       if (!isGenerating()) {
         scanForToolCalls(msgs);
         maybeAutoContinue().catch(function(e){ log("auto-continue", e); });
@@ -3633,6 +3610,9 @@ async function maybeAutoContinue() {
       document.querySelectorAll('[data-ds-shim-wrapper]').forEach(el => el.removeAttribute('data-ds-shim-wrapper'));
       fab.remove(); panel.remove(); toast.remove();
       if (iframe) iframe.remove();
+      if (bar) bar.remove();
+      document.removeEventListener('click', onTrustedSend, true);
+      document.removeEventListener('keydown', onTrustedSend, true);
       delete window.__DS_TOOL_SHIM__;
       console.log('%c[shim] stopped', 'color:#0af');
     },
@@ -3819,6 +3799,8 @@ async function maybeAutoContinue() {
       log('new conv detected', prevConv, '→', conv, '(system embed allowed)');
       // Reset tool chain between chats
       toolChain = null;
+      // A paused result or held call belongs to the chat it came from.
+      if (isRealConv(prevConv)) { heldCalls = null; heldResult = null; stopped = false; toolsSinceUser = 0; updateBar(); }
     }
   }, 400);
 

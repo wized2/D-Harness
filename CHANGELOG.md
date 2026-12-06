@@ -1,4 +1,22 @@
-## 1.41.0
+## 1.42.0
+
+Agent controls, a responsive chat while tools run, new tool chips, and bug fixes.
+
+### Added
+- Status bar with the running step, elapsed time and **Stop**; a stopped result can be sent later or dismissed. Sending your own message also pauses the agent
+- Tool chips: tap a step to see its input and output, with copy
+- `invokeAsync` bridge method: tools run off the page's JavaScript thread
+- Agent instructions: say the next step, look before changing, verify, ask before destructive actions
+
+### Fixed
+- A tool call quoted in the middle of a reply ran automatically (including deletes); it now waits for **Run**
+- The first tool call of a new chat could be ignored
+- Separate requests were merged into one chip, hiding the later reply
+- Every tool result was sent to the model twice
+- Error codes, hints and `didYouMean` were dropped before reaching the model
+- Text parameters such as `content` or `cmd` were converted to numbers, booleans or re-formatted JSON
+- Chips were hard to read in the light theme
+
 
 Skill suggestions, tolerant DSML/invoke parsing, better errors, bug fixes.
 

@@ -14,7 +14,7 @@ HarnessBridge.kt  -->  tool catalog (~330 tools) --> workspace, shell/exec, HTTP
 | Component | Role |
 |-----------|------|
 | `MainActivity` | Hosts the WebView, injects the shim, handles popups (sign-in), permissions, renderer crashes |
-| `assets/shim.js`, `native_bridge.js`, `claude_theme.js` | Page-side: find `invoke` fences, call the bridge, hide raw markup, show results |
+| `assets/shim.js`, `tool_parse.js`, `agent_ui.js`, `native_bridge.js`, `claude_theme.js` | Page-side: find `invoke` fences, call the bridge, hide raw markup, show results |
 | `HarnessBridge` | Native side: tool catalog, argument handling, limits, policy checks, result envelope |
 | `bridge/*` | Pure Kotlin helpers (workspace paths, catalog cache) with unit tests |
 | `SecureStore` | Keystore-backed `EncryptedSharedPreferences`; recovers if the store is unreadable |

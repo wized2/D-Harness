@@ -3,6 +3,7 @@ window.__dHarnessCb = function (id, payloadStr) {
   var p = window.__dHarnessFetchPending[id];
   if (!p) return;
   delete window.__dHarnessFetchPending[id];
+  if (p.raw) { p.resolve(payloadStr); return; }
   try {
     var data = typeof payloadStr === 'string' ? JSON.parse(payloadStr) : payloadStr;
     if (data && data.ok === false && data.error && data.status == null) p.reject(new Error(data.error));
@@ -31,6 +32,14 @@ function _asyncNative(fn, timeoutMs) {
       delete window.__dHarnessFetchPending[id];
       reject(e);
     }
+  });
+}
+/* Tool envelopes are passed through untouched: an ok:false envelope is a result, not a transport error. */
+function _rawNative(fn) {
+  return new Promise(function (resolve, reject) {
+    var id = _cbId();
+    window.__dHarnessFetchPending[id] = { raw: true, resolve: resolve, reject: reject };
+    try { fn(id); } catch (e) { delete window.__dHarnessFetchPending[id]; reject(e); }
   });
 }
 function _j(fn) {
@@ -96,6 +105,11 @@ window.__DHarnessNative = {
   invokeJson: function (tool, args, requestId) {
     return _j(function () {
       return DHarness.invokeJson(String(tool), typeof args === 'string' ? args : JSON.stringify(args || {}), requestId || null);
+    });
+  },
+  invokeAsync: function (tool, args, requestId) {
+    return _rawNative(function (id) {
+      DHarness.invokeAsync(String(tool), typeof args === 'string' ? args : JSON.stringify(args || {}), requestId || null, id);
     });
   },
   describe: function (name) { return _j(function () { return DHarness.describeTool(String(name)); }); },
