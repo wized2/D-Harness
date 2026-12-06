@@ -82,6 +82,8 @@
     'body{--dh-s:#f3f1ec;--dh-s2:#fff;--dh-t:#1f1915;--dh-m:#6e6862;--dh-b:rgba(31,25,21,.12);--dh-a:#c4623f;--dh-ok:#4c7a45;--dh-er:#b3403a}',
     'body.dark{--dh-s:#262523;--dh-s2:#1b1a19;--dh-t:#f0ede7;--dh-m:#a8a49c;--dh-b:rgba(255,255,255,.11);--dh-a:#e08a68;--dh-ok:#93bb89;--dh-er:#f0928b}',
     '[data-ds-shim-hidden="1"],[data-dh-call="1"]{display:none!important}',
+    '[data-dh-think="1"]{color:var(--dh-m)!important;font-size:13px!important;line-height:1.5!important;font-style:italic;border-left:2px solid var(--dh-b);padding-left:10px;margin:2px 0 6px!important}',
+    '[data-dh-think="1"] *{color:inherit!important;font-size:inherit!important}',
     '[data-ds-shim-tagline="1"]{display:flex;flex-direction:column;box-sizing:border-box;width:fit-content;max-width:100%;min-width:200px;margin:6px 0;',
     'border:1px solid var(--dh-b);border-radius:12px;background:var(--dh-s);color:var(--dh-t);font:13px/1.45 system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}',
     '[data-ds-shim-tagline="1"][data-ds-shim-expanded="1"]{width:100%}',
@@ -284,6 +286,9 @@
     var parts = findCallParts(msg);
     if (!parts || parts.prose <= 0) return false;
     for (var i = 0; i < parts.nodes.length; i++) parts.nodes[i].setAttribute('data-dh-call', '1');
+    /* words that came with the call read as the model's thinking: muted, small, not part of the answer */
+    var main = msg.querySelector('div.ds-markdown.ds-assistant-message-main-content');
+    if (main) main.setAttribute('data-dh-think', '1');
     return true;
   }
   /** While streaming: hide a fenced call block that is the last thing in the reply; show it again if prose follows it. */

@@ -749,7 +749,8 @@ Rules:
 - After the closed fence: stop. Wait for the real tool result. Do not guess.
 
 ## How to work
-- Before a call, say in one short sentence what you are about to do
+- When you call a tool, send ONLY the call: no intro, no explanation, no sign-off. Think before the call, not in the reply
+- Any words you still add next to a call are shown to the user as a small muted thinking note, so keep them to a few words or leave them out
 - Multi-step job: track it with task.add, then work through the list
 - Look before you change: read a file before editing it, list before deleting
 - After changing something, verify it (read it back, run it) before saying it is done

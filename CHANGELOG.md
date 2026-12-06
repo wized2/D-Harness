@@ -3,6 +3,8 @@
 Only the tool call is hidden now; the model's own words stay visible.
 
 ### Changed
+- Agent instructions: when calling a tool, send only the call; no intro or explanation
+- Words the model still writes next to a call are shown as a small muted thinking note instead of normal text
 - A reply that says something and then makes a call keeps its text on screen. Only the call block (or the call lines inside a paragraph) is hidden, and the tool chip sits below the text
 - A fenced call block that is still streaming is hidden as soon as it is the last thing in the reply, and shown again if the model keeps writing after it
 - Calls the page cannot isolate safely (for example a bare JSON call inside a paragraph) are still hidden together with the whole reply, as before

@@ -3620,6 +3620,7 @@ async function maybeAutoContinue() {
       document.querySelectorAll('[data-ds-shim-tagline]').forEach(el => el.remove());
       document.querySelectorAll('[data-ds-shim-hidden]').forEach(el => el.removeAttribute('data-ds-shim-hidden'));
       document.querySelectorAll('[data-dh-call]').forEach(el => el.removeAttribute('data-dh-call'));
+      document.querySelectorAll('[data-dh-think]').forEach(el => el.removeAttribute('data-dh-think'));
       document.querySelectorAll('[data-ds-shim-wrapper]').forEach(el => el.removeAttribute('data-ds-shim-wrapper'));
       fab.remove(); panel.remove(); toast.remove();
       if (iframe) iframe.remove();
